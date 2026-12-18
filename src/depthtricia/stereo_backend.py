@@ -48,7 +48,7 @@ class StereoSession:
         from nunif.device import autocast
         left, right, left_logits, right_logits = apply_divergence(
             self.model.mask_mlbw, x, depth, strength, convergence, False, "both", enable_amp)
-        # Match upstream left-eye orientation during mask postprocessing.
+        # Match upstream left-view orientation during mask postprocessing.
         left_mask = postprocess_hole_mask(left_logits.flip(-1), left.shape[-2:],
                                           MASK_MLBW_THRESHOLD).flip(-1)
         right_mask = postprocess_hole_mask(right_logits, right.shape[-2:], MASK_MLBW_THRESHOLD)

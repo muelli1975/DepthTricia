@@ -3,7 +3,7 @@
 ## Scene setback correction
 
 Nonzero window_back_permille translates both float stereo views and their
-postprocessed hole masks before LightInpaintV1 inference. Each eye moves by
+postprocessed hole masks before LightInpaintV1 inference. Each view moves by
 half the requested width-based pixel disparity: left content moves left,
 right content moves right. Fractional pixels are retained. Out-of-source
 samples are explicitly marked as holes and filled together with internal
