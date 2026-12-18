@@ -1,5 +1,5 @@
 from dataclasses import asdict
-from tkinter import messagebox
+from depthtricia import app_dialogs as messagebox
 import customtkinter as ctk
 
 from .config import InferencePreset, BUILTIN_PRESETS

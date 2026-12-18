@@ -5,7 +5,8 @@ import sys
 import threading
 import traceback
 from pathlib import Path
-from tkinter import Canvas, filedialog, messagebox
+from tkinter import Canvas, filedialog
+from depthtricia import app_dialogs as messagebox
 
 try:
     import customtkinter as ctk
@@ -1006,7 +1007,7 @@ class DepthTriciaApp(ctk.CTk):
         if self.pending_runtime:
             size_mb = sum(asset['size'] for asset in self.pending_runtime['archives']) / 1_000_000
             if not messagebox.askyesno(self.tr("dialog.runtime_title"),
-                                      self.tr("dialog.runtime_confirm", size=size_mb)):
+                                      self.tr("dialog.runtime_confirm", size=size_mb), language=self.translator.locale, action=('Einrichten', 'Set up'), parent=self):
                 self.pending_runtime = None
                 return
         self.pending_downloads = missing_files(config.models_dir, config.model_id,
@@ -1015,7 +1016,7 @@ class DepthTriciaApp(ctk.CTk):
             size_mb = sum(spec.size for spec in self.pending_downloads) / 1_000_000
             names = "\n".join(spec.filename for spec in self.pending_downloads)
             if not messagebox.askyesno(self.tr("dialog.download_title"),
-                                      self.tr("dialog.download_confirm", files=names, size=size_mb)):
+                                      self.tr("dialog.download_confirm", files=names, size=size_mb), language=self.translator.locale, action=('Herunterladen', 'Download'), parent=self):
                 self.pending_downloads = ()
                 return
         if self.preset_dialog and self.preset_dialog.winfo_exists():
@@ -1261,7 +1262,7 @@ class DepthTriciaApp(ctk.CTk):
             return
         if not messagebox.askyesno(
             self.tr("dialog.delete_temp_title"),
-            self.tr("dialog.delete_temp_confirm", path=temp_dir),
+            self.tr("dialog.delete_temp_confirm", path=temp_dir), language=self.translator.locale, action=('Temporäre Dateien löschen', 'Delete temporary files'), parent=self,
         ):
             return
         try:
@@ -1273,7 +1274,7 @@ class DepthTriciaApp(ctk.CTk):
     def _on_close(self) -> None:
         if self.is_running:
             if not messagebox.askyesno(
-                self.tr("dialog.close_title"), self.tr("dialog.close_running")
+                self.tr("dialog.close_title"), self.tr("dialog.close_running"), language=self.translator.locale, action=('Beenden und schließen', 'Stop and close'), parent=self
             ):
                 return
             self.cancel_event.set()

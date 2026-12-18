@@ -10,16 +10,16 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAN = ROOT / '.github/title-bar-update.json'
+PLAN = ROOT / '.github/dialog-update.json'
 SOURCE_ARCHIVE = 'DepthTricia_1.0.zip'
 SOURCE_PREFIX = 'DepthTricia/'
 PORTABLE = ROOT / 'portable/DepthTricia'
 DOWNLOADS = ROOT / 'released-inputs'
 CANDIDATE = ROOT / 'title-bar-release'
 SOURCE_FILES = (
-    'src/depthtricia/gui.py', 'src/depthtricia/titlebar.py', 'DESIGN_STANDARD_STEREOTOOLS.txt',
+    'src/depthtricia/gui.py', 'src/depthtricia/app_dialogs.py', 'src/depthtricia/preset_dialog.py', 'src/depthtricia/titlebar.py', 'DESIGN_STANDARD_STEREOTOOLS.txt',
     'TitleBarRelease.spec', 'scripts/prepare_title_bar_release.py',
-    'scripts/publish_title_bar_update.py', '.github/title-bar-update.json',
+    'scripts/publish_title_bar_update.py', '.github/dialog-update.json',
     '.github/workflows/title-bar-release.yml', '.github/workflows/windows-build.yml',
 )
 
@@ -79,7 +79,7 @@ def package():
 
     executable = PORTABLE / 'DepthTricia.exe'
     modules = CArchiveReader(str(executable)).open_embedded_archive('PYZ.pyz')
-    assert 'depthtricia.titlebar' in modules.toc
+    assert 'depthtricia.app_dialogs' in modules.toc
     info = json.loads((PORTABLE / 'BUILD_INFO.json').read_text(encoding='utf-8'))
     info['source_commit'] = os.environ['GITHUB_SHA']
     metadata = PORTABLE / 'BUILD_INFO.json'

@@ -25,6 +25,13 @@ for path in sorted((root / 'src/depthtricia').rglob('*.py')):
     entries.append((name, str(path), 'PYMODULE'))
     code[name] = compile(path.read_bytes(), relative.as_posix() + '.py', 'exec', optimize=0)
 
+# The previous application may never have imported Tk's modal dialog module.
+for module in ('tkinter.simpledialog', 'tkinter.dialog'):
+    if module not in code:
+        source = Path(importlib.util.find_spec(module).origin)
+        entries.append((module, str(source), 'PYMODULE'))
+        code[module] = compile(source.read_bytes(), module.replace('.', '/') + '.py', 'exec')
+
 CONF.setdefault('code_cache', {})[id(entries)] = code
 pyz = PYZ(entries)
 hook_dir = root / 'build/title-bar-hooks'

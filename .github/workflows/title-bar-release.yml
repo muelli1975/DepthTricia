@@ -1,10 +1,10 @@
-name: Refresh DepthTricia 1.0 title bars
+name: Refresh DepthTricia 1.0 application dialogs
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/title-bar-release.yml'
-      - '.github/title-bar-update.json'
+      - '.github/dialog-update.json'
       - 'src/depthtricia/titlebar.py'
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.event.head_commit.message == 'Refresh DepthTricia 1.0 title bars'
+    if: github.event.head_commit.message == 'Refresh DepthTricia 1.0 application dialogs'
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -25,6 +25,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12.10'
+      - name: Check modal dialogs
+        if: runner.os != 'Linux'
+        run: python tests/test_app_dialogs.py
       - name: Reuse the published model and runtime archives
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,7 +59,7 @@ jobs:
       - name: Replace only the checked application package and report
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/publish_title_bar_update.py --root title-bar-release --config .github/title-bar-update.json
+        run: python scripts/publish_title_bar_update.py --root title-bar-release --config .github/dialog-update.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
