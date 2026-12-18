@@ -3,11 +3,11 @@
 Convert 2D photographs into stereo 3D with local depth estimation and inpainting.
 
 - Choose Depth Anything V2 Small, Depth Anything 3 Mono Large or Depth Pro.
-- Export SBS and anaglyph JPEGs, with optional 16-bit depth-map PNGs.
-- Adjust deviation, stereo-window position and scene setback; reuse cached depth maps.
+- Export SBS, cross-view and anaglyph JPEGs, with optional 16-bit depth-map PNGs.
+- Adjust stereo depth and window placement, and reuse cached depth maps.
 - Use built-in or custom presets with CPU or NVIDIA processing.
-- Correct Depth Pro preprocessing and transparent-image handling.
 - German and English interface.
+- Messages and input dialogs now match the dark interface, including the title bar on Windows 11.
 
 ## Installation
 
