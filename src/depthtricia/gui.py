@@ -69,6 +69,7 @@ class DepthTriciaApp(ctk.CTk):
         icon_path = self.app_dir / "assets" / "depthtricia.ico"
         if icon_path.is_file():
             try:
+                self.iconbitmap(default=str(icon_path))
                 self.iconbitmap(str(icon_path))
             except Exception:
                 pass

@@ -4,6 +4,59 @@ from pathlib import Path
 import tempfile
 
 
+
+def check_opening(window, icon_path):
+    """Check the opening frame and repeat after CTk's delayed icon timer."""
+    import sys
+    if sys.platform != 'win32':
+        return
+    import ctypes
+    from ctypes import wintypes
+    import tkinter as tk
+
+    user = ctypes.windll.user32
+    gdi = ctypes.windll.gdi32
+    class IconInfo(ctypes.Structure):
+        _fields_ = [('icon', wintypes.BOOL), ('x', wintypes.DWORD), ('y', wintypes.DWORD),
+                    ('mask', wintypes.HBITMAP), ('color', wintypes.HBITMAP)]
+    user.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user.SendMessageW.restype = ctypes.c_ssize_t
+    user.GetIconInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(IconInfo)]
+    gdi.GetBitmapBits.argtypes = [wintypes.HBITMAP, wintypes.LONG, ctypes.c_void_p]
+    gdi.DeleteObject.argtypes = [wintypes.HANDLE]
+
+    def pixels(widget, size):
+        frame = int(str(widget.tk.call('wm', 'frame', widget)), 0)
+        handle = user.SendMessageW(frame, 0x7f, size, 0)  # WM_GETICON
+        info = IconInfo()
+        assert handle and user.GetIconInfo(handle, ctypes.byref(info)), 'Missing window icon'
+        try:
+            count = gdi.GetBitmapBits(info.color, 0, None)
+            assert count > 0
+            bits = ctypes.create_string_buffer(count)
+            assert gdi.GetBitmapBits(info.color, count, bits) == count
+            return bits.raw
+        finally:
+            gdi.DeleteObject(info.color)
+            gdi.DeleteObject(info.mask)
+
+    window.update_idletasks()
+    first_geometry = window.geometry()
+    first_icons = [pixels(window, i) for i in (0, 1)]
+    reference = tk.Toplevel(window.master)
+    reference.withdraw()
+    try:
+        reference.iconbitmap(str(icon_path))
+        assert first_icons == [pixels(reference, i) for i in (0, 1)], 'Wrong opening icon'
+    finally:
+        reference.destroy()
+    elapsed = tk.BooleanVar(window, False)
+    window.after(350, lambda: elapsed.set(True))
+    window.wait_variable(elapsed)
+    assert window.geometry() == first_geometry, (window.geometry(), first_geometry)
+    assert [pixels(window, i) for i in (0, 1)] == first_icons, 'Icon changed after opening'
+
+
 def check(app_dir: Path, *, screenshot_dir: Path | None = None):
     import customtkinter as ctk
     from .config import BUILTIN_PRESETS
@@ -36,6 +89,7 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 app.edit_presets(create=True)
                 app.update()
                 dialog = app.preset_dialog
+                check_opening(dialog, app_dir / "assets/depthtricia.ico")
                 for model, value in [('da2', 518), ('da3', 504), ('depthpro', 1536)]:
                     from .model_catalog import DEPTH_MODELS
                     dialog.choose_model(DEPTH_MODELS[model])

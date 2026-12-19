@@ -1,5 +1,6 @@
 from dataclasses import asdict
 from depthtricia import app_dialogs as messagebox
+from pathlib import Path
 import customtkinter as ctk
 
 from .config import InferencePreset, BUILTIN_PRESETS
@@ -11,8 +12,20 @@ from .theme import (BG_MAIN, TEXT, TEXT_DISABLED, INPUT_BG, BORDER, BUTTON_BG, B
 
 class PresetDialog(ctk.CTkToplevel):
     """Edit a complete profile; built-ins can only be saved under a custom name."""
+    _deactivate_windows_window_header_manipulation = True
+
+    def iconbitmap(self, bitmap=None, default=None):
+        # CTk 5.2 queues its packaged icon even after a custom icon was set.
+        if bitmap and Path(bitmap).name == 'CustomTkinter_icon_Windows.ico':
+            return
+        return super().iconbitmap(bitmap, default)
+
     def __init__(self, app, create=False):
         super().__init__(app)
+        self.attributes("-alpha", 0)
+        icon = app.app_dir / "assets/depthtricia.ico"
+        if icon.is_file() and self.tk.call("tk", "windowingsystem") == "win32":
+            self.iconbitmap(str(icon))
         self.app = app
         self.title(app.tr("preset.create" if create else "preset.edit"))
         self.geometry("510x390")
@@ -59,6 +72,9 @@ class PresetDialog(ctk.CTkToplevel):
             button.grid(row=0, column=column, padx=4)
             if key == "preset.delete" and not self.editing_name:
                 button.configure(state="disabled")
+
+        self.update_idletasks()
+        self.attributes("-alpha", 1)
 
     def label(self, row, key):
         ctk.CTkLabel(self, text=self.app.tr(key)).grid(row=row, column=0, padx=18, pady=8, sticky="w")
