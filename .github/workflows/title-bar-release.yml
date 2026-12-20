@@ -16,65 +16,142 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  release-archives:
     if: github.event.head_commit.message == 'Refresh DepthTricia 1.0 application dialogs'
     runs-on: windows-2025
     timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact_name: desktop-input-release-${{ github.run_attempt }}
+      matrix: ${{ steps.archives.outputs.matrix }}
+      sha256: ${{ steps.archives.outputs.sha256 }}
+      bundle: ${{ steps.handoff.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12.10'
-      - name: Check modal dialogs
-        if: runner.os != 'Linux'
-        run: python tests/test_app_dialogs.py
-      - name: Verify download rows, wrapped text, totals and both actions
-        run: python tests/test_download_summary.py
-      - name: Check runtime consent and overlap with local verification on Windows
-        shell: pwsh
-        run: |
-          python -m pip install pytest
-          $env:PYTHONPATH = "$pwd/src"
-          python -m pytest -q tests/test_runtime_install.py
-      - name: Reuse the published model and runtime archives
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python scripts/prepare_title_bar_release.py prepare
-      - name: Rebuild the frozen application
-        shell: pwsh
-        run: |
-          python -m pip install pyinstaller==6.16.0
-          if ($LASTEXITCODE -ne 0) { throw 'PyInstaller installation failed' }
-          python -m PyInstaller --noconfirm --clean --distpath frozen --workpath build/title-bar TitleBarRelease.spec
-          if ($LASTEXITCODE -ne 0) { throw 'Application build failed' }
-          Copy-Item -LiteralPath 'frozen/DepthTricia/DepthTricia.exe' -Destination 'portable/DepthTricia/DepthTricia.exe' -Force
-      - name: Test the packaged application and CPU inference
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path title-bar-release -Force | Out-Null
-          $report = Join-Path $env:GITHUB_WORKSPACE 'title-bar-release/smoke-test.json'
-          $application = Join-Path $env:GITHUB_WORKSPACE 'portable/DepthTricia/DepthTricia.exe'
-          $test = Start-Process -FilePath $application -ArgumentList @('--smoke-test', $report) -WindowStyle Hidden -Wait -PassThru
-          if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
-          if ($test.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw 'Application smoke test failed' }
-          $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
-          foreach ($key in @('ok','gui','presets','depthpro_weights','depthpro_native','preset_model_device','depth_png','original_size','model_filename','da2_inference','stereo_inpainting','metadata','cache','offline','window_backshift','cross_view')) {
-            if ($result.$key -ne $true) { throw "Smoke check failed: $key" }
-          }
-          if ($result.inference_device -ne 'cpu' -or $result.cuda_runtime -ne '12.8') { throw 'Unexpected packaged runtime' }
-      - name: Check the application archive
-        run: python scripts/prepare_title_bar_release.py package
-      - name: Replace only the checked application package and report
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python scripts/publish_title_bar_update.py --root title-bar-release --config .github/dialog-update.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: DepthTricia-title-bar-smoke
-          path: |
-            title-bar-release/smoke-test.json
-            portable/DepthTricia/depthtricia_error.log
-          if-no-files-found: ignore
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.12.10
+    - name: Check modal dialogs
+      if: runner.os != 'Linux'
+      run: python tests/test_app_dialogs.py
+    - name: Verify download rows, wrapped text, totals and both actions
+      run: python tests/test_download_summary.py
+    - name: Check runtime consent and overlap with local verification on Windows
+      shell: pwsh
+      run: |
+        python -m pip install pytest
+        $env:PYTHONPATH = "$pwd/src"
+        python -m pytest -q tests/test_runtime_install.py
+    - name: Reuse the published model and runtime archives
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python scripts/prepare_title_bar_release.py prepare
+    - name: Rebuild the frozen application
+      shell: pwsh
+      run: |
+        python -m pip install pyinstaller==6.16.0
+        if ($LASTEXITCODE -ne 0) { throw 'PyInstaller installation failed' }
+        python -m PyInstaller --noconfirm --clean --distpath frozen --workpath build/title-bar TitleBarRelease.spec
+        if ($LASTEXITCODE -ne 0) { throw 'Application build failed' }
+        Copy-Item -LiteralPath 'frozen/DepthTricia/DepthTricia.exe' -Destination 'portable/DepthTricia/DepthTricia.exe' -Force
+    - name: Test the packaged application and CPU inference
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Path title-bar-release -Force | Out-Null
+        $report = Join-Path $env:GITHUB_WORKSPACE 'title-bar-release/smoke-test.json'
+        $application = Join-Path $env:GITHUB_WORKSPACE 'portable/DepthTricia/DepthTricia.exe'
+        $test = Start-Process -FilePath $application -ArgumentList @('--smoke-test', $report) -WindowStyle Hidden -Wait -PassThru
+        if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
+        if ($test.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw 'Application smoke test failed' }
+        $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+        foreach ($key in @('ok','gui','presets','depthpro_weights','depthpro_native','preset_model_device','depth_png','original_size','model_filename','da2_inference','stereo_inpainting','metadata','cache','offline','window_backshift','cross_view')) {
+          if ($result.$key -ne $true) { throw "Smoke check failed: $key" }
+        }
+        if ($result.inference_device -ne 'cpu' -or $result.cuda_runtime -ne '12.8') { throw 'Unexpected packaged runtime' }
+    - name: Check the application archive
+      run: python scripts/prepare_title_bar_release.py package
+    - name: Stage the final release archives
+      id: archives
+      uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: stage
+        app: DepthTricia
+        packages: title-bar-release
+        roots: title-bar-release
+    - name: Keep the exact release input
+      id: handoff
+      uses: actions/upload-artifact@v4
+      with:
+        name: desktop-input-release-${{ github.run_attempt }}
+        path: .release-ui/handoff.tar
+        include-hidden-files: true
+        if-no-files-found: error
+        compression-level: 0
+        retention-days: 1
+  release-desktop:
+    needs: release-archives
+    if: needs.release-archives.outputs.bundle != ''
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.release-archives.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ needs.release-archives.outputs.artifact_name }}
+        path: .release-ui
+    - uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: native
+        app: DepthTricia
+        target: ${{ matrix.target }}
+        sha256: ${{ needs.release-archives.outputs.sha256 }}
+    - if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: desktop-evidence-release-${{ matrix.target }}-${{ github.run_attempt }}
+        path: desktop-evidence
+        if-no-files-found: error
+        retention-days: 7
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    needs:
+    - release-archives
+    - release-desktop
+    if: success() && needs.release-desktop.result == 'success'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ needs.release-archives.outputs.artifact_name }}
+        path: .release-ui
+    - name: Restore the archives that passed native checks
+      uses: muelli1975/StereoFine/.github/actions/release-desktop@6c6dfa45b6a77f258295b3be9251f1dd20f2b81d
+      with:
+        mode: restore
+        app: DepthTricia
+        sha256: ${{ needs.release-archives.outputs.sha256 }}
+    - name: Replace only the checked application package and report
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python scripts/publish_title_bar_update.py --root title-bar-release --config .github/dialog-update.json
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: DepthTricia-title-bar-smoke
+        path: |
+          title-bar-release/smoke-test.json
+          portable/DepthTricia/depthtricia_error.log
+        if-no-files-found: ignore
+
