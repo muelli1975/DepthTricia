@@ -221,9 +221,14 @@ class DownloadDialog(simpledialog.Dialog):
         cancel.pack(side='right', padx=6)
         for button in (cancel, accept):
             for key in ('<Return>', '<KP_Enter>'):
-                button.bind(key, lambda event: (event.widget.invoke(), 'break')[1])
+                button.bind(key, self.activate_button)
         self.initial_focus = cancel
         self.bind('<Escape>', self.cancel)
+
+    @staticmethod
+    def activate_button(event):
+        event.widget.invoke()
+        return 'break'
 
     def apply(self):
         self.result = True

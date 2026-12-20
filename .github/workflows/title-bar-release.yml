@@ -6,6 +6,8 @@ on:
       - '.github/workflows/title-bar-release.yml'
       - '.github/dialog-update.json'
       - 'src/depthtricia/titlebar.py'
+      - 'src/depthtricia/download_view.py'
+      - 'tests/test_download_summary.py'
 
 permissions:
   contents: write
