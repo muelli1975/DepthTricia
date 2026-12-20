@@ -30,6 +30,12 @@ jobs:
         run: python tests/test_app_dialogs.py
       - name: Verify download rows, wrapped text, totals and both actions
         run: python tests/test_download_summary.py
+      - name: Check runtime consent and overlap with local verification on Windows
+        shell: pwsh
+        run: |
+          python -m pip install pytest
+          $env:PYTHONPATH = "$pwd/src"
+          python -m pytest -q tests/test_runtime_install.py
       - name: Reuse the published model and runtime archives
         env:
           GH_TOKEN: ${{ github.token }}

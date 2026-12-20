@@ -1043,43 +1043,51 @@ class DepthTriciaApp(ctk.CTk):
         try:
             from .runtime_install import runtime_downloads
             approved = runtime_downloads(self.app_dir, self.pending_runtime) if self.pending_runtime else {}
-            if self.pending_runtime or self.pending_downloads:
-                rows = list(approved.items()) + [(spec.filename, spec.size) for spec in self.pending_downloads]
+            from concurrent.futures import ThreadPoolExecutor
+            from .downloads import download_models, DownloadCancelled
+            from .runtime_install import install_runtime
+
+            def consent(rows):
                 answer = queue.Queue(maxsize=1)
                 self.ui_queue.put(('download_consent', (rows, answer)))
                 while not self.cancel_event.is_set():
                     try:
-                        if answer.get(timeout=.1):
-                            break
-                        self.cancel_event.set()
+                        return answer.get(timeout=.1)
                     except queue.Empty:
                         continue
-                if self.cancel_event.is_set():
+                return False
+
+            def report(key):
+                def progress(filename, received, total):
+                    self.ui_queue.put(("event", ProgressEvent("download", key, filename,
+                        details={"filename": filename, "percent": received / total * 100})))
+                return progress
+
+            if self.pending_runtime or self.pending_downloads:
+                rows = list(approved.items()) + [(spec.filename, spec.size) for spec in self.pending_downloads]
+                if not consent(rows):
                     self.ui_queue.put(('cancelled', None))
                     return
-            if self.pending_runtime:
-                from .runtime_install import install_runtime
-                from .downloads import DownloadCancelled
-                def runtime_progress(filename, received, total):
-                    self.ui_queue.put(("event", ProgressEvent("download", "progress.runtime_install", filename,
-                        details={"filename": filename, "percent": received / total * 100})))
-                try:
-                    install_runtime(self.app_dir, confirmed=True, approved_archives=approved, progress=runtime_progress,
-                                    cancelled=self.cancel_event.is_set)
-                except DownloadCancelled:
-                    self.ui_queue.put(("cancelled", None))
-                    return
-            if self.pending_downloads:
-                from .downloads import download_models, DownloadCancelled
-                def download_progress(filename, received, total):
-                    self.ui_queue.put(("event", ProgressEvent("download", "progress.download", filename,
-                                                              details={"filename": filename, "percent": received / total * 100})))
-                try:
-                    download_models(config.models_dir, self.pending_downloads, confirmed=True,
-                                    progress=download_progress, cancelled=self.cancel_event.is_set)
-                except DownloadCancelled:
-                    self.ui_queue.put(("cancelled", None))
-                    return
+            try:
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    models = None
+                    if self.pending_downloads:
+                        models = pool.submit(download_models, config.models_dir, self.pending_downloads,
+                                             confirmed=True, progress=report("progress.download"),
+                                             cancelled=self.cancel_event.is_set)
+                    try:
+                        if self.pending_runtime:
+                            install_runtime(self.app_dir, confirmed=True, approved_archives=approved,
+                                            approve_extra=consent, progress=report("progress.runtime_install"),
+                                            cancelled=self.cancel_event.is_set)
+                        if models:
+                            models.result()
+                    except Exception:
+                        self.cancel_event.set()
+                        raise
+            except DownloadCancelled:
+                self.ui_queue.put(("cancelled", None))
+                return
             controller = ProcessingController(
                 config=config,
                 event_callback=self._on_controller_event,

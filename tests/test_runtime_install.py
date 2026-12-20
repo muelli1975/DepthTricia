@@ -155,3 +155,38 @@ def test_local_archive_removed_after_quote_needs_new_consent(split_app, monkeypa
     monkeypatch.setattr(runtime_install, 'download_models', deny_download)
     with pytest.raises(ValueError, match='Local packages changed'):
         runtime_install.install_runtime(app, confirmed=True, approved_archives={})
+
+
+def test_approved_transfer_overlaps_local_checks(split_app, monkeypatch):
+    from threading import Event
+    app, data = split_app
+    assert len(data['archives']) >= 2
+    local, missing = data['archives'][:2]
+    remote = app.parent / missing['filename']
+    payload = remote.read_bytes()
+    remote.unlink()
+    downloading = Event()
+    hashing = Event()
+    real_digest = runtime_install.digest
+
+    def digest(path):
+        if path.name == local['filename']:
+            hashing.set()
+            assert downloading.wait(5)
+        return real_digest(path)
+
+    def transfer(directory, specs, **kwargs):
+        assert kwargs['confirmed']
+        assert [s.filename for s in specs] == [missing['filename']]
+        downloading.set()
+        assert hashing.wait(5)
+        directory.mkdir(exist_ok=True)
+        (directory / missing['filename']).write_bytes(payload)
+
+    monkeypatch.setattr(runtime_install, 'digest', digest)
+    monkeypatch.setattr(runtime_install, 'download_models', transfer)
+    quote = runtime_install.runtime_downloads(app, data)
+    assert quote == {missing['filename']: missing['size']}
+    assert not hashing.is_set()
+    runtime_install.install_runtime(app, confirmed=True, approved_archives=quote)
+    assert runtime_install.missing_runtime(app) is None

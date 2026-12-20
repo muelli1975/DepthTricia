@@ -1,5 +1,6 @@
 """Install matching runtime files from verified ZIP assets, only after consent."""
 from pathlib import Path, PurePosixPath
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import tempfile
@@ -82,14 +83,14 @@ def missing_runtime(root):
     return data
 
 
-def archive_source(root, asset, files):
+def archive_source(root, asset, files, *, verify=True):
     if all(destination(root, name).is_file()
            and destination(root, name).stat().st_size == files[name]['size']
-           and digest(destination(root, name)) == files[name]['sha256'] for name in asset['paths']):
+           and (not verify or digest(destination(root, name)) == files[name]['sha256']) for name in asset['paths']):
         return 'installed', None
     for directory in (root / 'runtime_packages', root, root.parent):
         path = directory / asset['filename']
-        if path.is_file() and path.stat().st_size == asset['size'] and digest(path) == asset['sha256']:
+        if path.is_file() and path.stat().st_size == asset['size'] and (not verify or digest(path) == asset['sha256']):
             return 'local', path
     return 'download', None
 
@@ -97,10 +98,10 @@ def archive_source(root, asset, files):
 def runtime_downloads(root, data):
     files = {item['path']: item for item in data['files']}
     return {asset['filename']: asset['size'] for asset in data['archives']
-            if archive_source(root, asset, files)[0] == 'download'}
+            if archive_source(root, asset, files, verify=False)[0] == 'download'}
 
 
-def install_runtime(root, *, confirmed, progress=None, cancelled=None, approved_archives=None):
+def install_runtime(root, *, confirmed, progress=None, cancelled=None, approved_archives=None, approve_extra=None):
     if not confirmed:
         raise PermissionError('Installation der Laufzeit wurde nicht bestätigt.')
     data = manifest(root)
@@ -111,47 +112,70 @@ def install_runtime(root, *, confirmed, progress=None, cancelled=None, approved_
             raise DownloadCancelled('Installation abgebrochen.')
     check_cancelled()
     files = {item['path']: item for item in data['files']}
-    for asset in data['archives']:
+    def fetch(asset):
         check_cancelled()
-        source, archive = archive_source(root, asset, files)
-        if source == 'installed':
-            continue
-        if source == 'download':
-            if approved_archives is not None and asset['filename'] not in approved_archives:
+        if approved_archives is not None and asset['filename'] not in approved_archives:
+            if approve_extra is None:
                 raise ValueError('Lokale Paketdateien wurden geändert. Auftrag erneut starten. / Local packages changed. Restart the job.')
-            directory = root / 'runtime_packages'
-            spec = ModelFile(asset['filename'], asset['url'], asset['size'], asset['sha256'], 'Bundled runtime licenses')
-            download_models(directory, (spec,), confirmed=True, progress=progress, cancelled=cancelled)
-            archive = directory / asset['filename']
-        with tempfile.TemporaryDirectory(prefix='_runtime_stage_', dir=root) as staging:
-            with zipfile.ZipFile(archive) as package:
-                if set(package.namelist()) != set(asset['paths']) | {'LICENSES.txt'}:
-                    raise ValueError('Runtime archive contents do not match the manifest')
-                for name in asset['paths']:
-                    check_cancelled()
-                    item = files[name]
-                    entry = package.getinfo(name)
-                    if entry.file_size != item['size'] or (entry.external_attr >> 16) & 0o170000 == 0o120000:
-                        raise ValueError('Unexpected runtime archive entry')
-                    temporary = Path(staging) / PurePosixPath(name).name
-                    value = hashlib.sha256()
-                    received = 0
-                    with package.open(entry) as source, temporary.open('wb') as output:
-                        while block := source.read(4 * 1024 * 1024):
-                            check_cancelled()
-                            received += len(block)
-                            if received > item['size']:
-                                raise ValueError('Unexpected extracted runtime size')
-                            value.update(block)
-                            output.write(block)
-                            if progress:
-                                progress(PurePosixPath(name).name, received, item['size'])
-                    if received != item['size'] or value.hexdigest() != item['sha256']:
-                        raise ValueError('Runtime file checksum mismatch')
+            if not approve_extra([(asset['filename'], asset['size'])]):
+                raise DownloadCancelled('Installation abgebrochen.')
+        directory = root / 'runtime_packages'
+        spec = ModelFile(asset['filename'], asset['url'], asset['size'], asset['sha256'], 'Bundled runtime licenses')
+        download_models(directory, (spec,), confirmed=True, progress=progress, cancelled=cancelled)
+        return directory / asset['filename']
+
+    # Only metadata is needed for the initial quote. Authenticate every local
+    # file before using it, while transferring the already approved archives.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = {}
+        for asset in data['archives']:
+            if archive_source(root, asset, files, verify=False)[0] == 'download':
+                pending[asset['filename']] = pool.submit(fetch, asset)
+        ordered = sorted(data['archives'], key=lambda asset: asset['filename'] in pending)
+        try:
+            for asset in ordered:
                 check_cancelled()
-                for name in asset['paths']:
-                    target = destination(root, name)
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    (Path(staging) / PurePosixPath(name).name).replace(target)
-    check_cancelled()
+                task = pending.get(asset['filename'])
+                if task is None:
+                    source, archive = archive_source(root, asset, files)
+                    if source == 'installed':
+                        continue
+                    if source == 'download':
+                        archive = fetch(asset)
+                else:
+                    archive = task.result()
+                with tempfile.TemporaryDirectory(prefix='_runtime_stage_', dir=root) as staging:
+                    with zipfile.ZipFile(archive) as package:
+                        if set(package.namelist()) != set(asset['paths']) | {'LICENSES.txt'}:
+                            raise ValueError('Runtime archive contents do not match the manifest')
+                        for name in asset['paths']:
+                            check_cancelled()
+                            item = files[name]
+                            entry = package.getinfo(name)
+                            if entry.file_size != item['size'] or (entry.external_attr >> 16) & 0o170000 == 0o120000:
+                                raise ValueError('Unexpected runtime archive entry')
+                            temporary = Path(staging) / PurePosixPath(name).name
+                            value = hashlib.sha256()
+                            received = 0
+                            with package.open(entry) as source, temporary.open('wb') as output:
+                                while block := source.read(4 * 1024 * 1024):
+                                    check_cancelled()
+                                    received += len(block)
+                                    if received > item['size']:
+                                        raise ValueError('Unexpected extracted runtime size')
+                                    value.update(block)
+                                    output.write(block)
+                                    if progress:
+                                        progress(PurePosixPath(name).name, received, item['size'])
+                            if received != item['size'] or value.hexdigest() != item['sha256']:
+                                raise ValueError('Runtime file checksum mismatch')
+                        check_cancelled()
+                        for name in asset['paths']:
+                            target = destination(root, name)
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            (Path(staging) / PurePosixPath(name).name).replace(target)
+            check_cancelled()
+        finally:
+            for task in pending.values():
+                task.cancel()
     (root / 'runtime_verified.json').write_text(json.dumps(signature(root, data)), encoding='utf-8')

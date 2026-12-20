@@ -24,6 +24,11 @@ def configure_dialog_styles(window):
                     bordercolor='#333333', lightcolor=SURFACE, darkcolor=SURFACE)
     style.map('Dialog.TButton', background=[('active', '#282828')],
               bordercolor=[('focus', GOLD), ('active', GOLD)])
+    style.configure('Primary.Dialog.TButton', foreground='#c6a95e', bordercolor='#9c7c38')
+    style.map('Primary.Dialog.TButton', background=[('active', '#c6a95e')],
+              foreground=[('active', '#111111')], bordercolor=[('focus', '#c6a95e'), ('active', '#c6a95e')])
+    style.configure('Download.Dialog.TButton', background=SURFACE, foreground=TEXT, padding=(9, 5))
+    style.map('Download.Dialog.TButton', background=[('active', '#282828')], bordercolor=[('active', '#9c7c38'), ('focus', '#c6a95e')])
     style.layout('Dialog.Vertical.TScrollbar', [('Dialog.trough', {'sticky': 'ns', 'children': [
         ('Dialog.thumb', {'expand': True, 'sticky': 'nswe'})]})])
     style.configure('Dialog.Vertical.TScrollbar', troughcolor=SURFACE, background='#555555',

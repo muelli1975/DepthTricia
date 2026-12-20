@@ -2,6 +2,8 @@ from dataclasses import asdict
 from depthtricia import app_dialogs as messagebox
 from pathlib import Path
 import customtkinter as ctk
+from tkinter import ttk
+from .app_dialogs import configure_dialog_styles
 
 from .config import InferencePreset, BUILTIN_PRESETS
 from .model_catalog import DEPTH_MODELS, MODEL_STANDARD_RESOLUTIONS
@@ -65,16 +67,27 @@ class PresetDialog(ctk.CTkToplevel):
         self.row(5, "preset.edge_y", self.edge_y)
         buttons = ctk.CTkFrame(self, fg_color="transparent")
         buttons.grid(row=6, column=0, columnspan=2, padx=18, pady=18, sticky="ew")
-        for column, (key, command) in enumerate((("preset.save", self.save), ("preset.delete", self.delete), ("preset.cancel", self.destroy))):
-            button = ctk.CTkButton(buttons, text=app.tr(key), width=140, command=command,
-                fg_color=BUTTON_BG, hover_color=BUTTON_HOVER, text_color=TEXT,
-                text_color_disabled=TEXT_DISABLED, border_width=1, border_color=BORDER)
-            button.grid(row=0, column=column, padx=4)
+        configure_dialog_styles(self)
+        buttons.grid_columnconfigure(1, weight=1)
+        for column, key, command in ((0, "preset.delete", self.delete),
+                                     (2, "preset.cancel", self.destroy),
+                                     (3, "preset.save", self.save)):
+            style = "Primary.Dialog.TButton" if key == "preset.save" else "Dialog.TButton"
+            button = ttk.Button(buttons, text=app.tr(key), command=command, style=style)
+            button.grid(row=0, column=column, padx=(0 if column == 0 else 8, 0))
             if key == "preset.delete" and not self.editing_name:
-                button.configure(state="disabled")
+                button.state(["disabled"])
+            for event in ("<Return>", "<KP_Enter>"):
+                button.bind(event, self._activate_button)
+        self.bind("<Escape>", lambda event: self.destroy())
 
         self.update_idletasks()
         self.attributes("-alpha", 1)
+
+    @staticmethod
+    def _activate_button(event):
+        event.widget.invoke()
+        return "break"
 
     def label(self, row, key):
         ctk.CTkLabel(self, text=self.app.tr(key)).grid(row=row, column=0, padx=18, pady=8, sticky="w")
