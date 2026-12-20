@@ -1005,21 +1005,8 @@ class DepthTriciaApp(ctk.CTk):
         except (OSError, ValueError, KeyError, TypeError) as exc:
             messagebox.showerror(self.tr("dialog.error_title"), str(exc))
             return
-        if self.pending_runtime:
-            size_mb = sum(asset['size'] for asset in self.pending_runtime['archives']) / 1_000_000
-            if not messagebox.askyesno(self.tr("dialog.runtime_title"),
-                                      self.tr("dialog.runtime_confirm", size=size_mb), language=self.translator.locale, action=('Einrichten', 'Set up'), parent=self):
-                self.pending_runtime = None
-                return
         self.pending_downloads = missing_files(config.models_dir, config.model_id,
             bundled_files=self.pending_runtime['files'] if self.pending_runtime else ())
-        if self.pending_downloads:
-            size_mb = sum(spec.size for spec in self.pending_downloads) / 1_000_000
-            names = "\n".join(spec.filename for spec in self.pending_downloads)
-            if not messagebox.askyesno(self.tr("dialog.download_title"),
-                                      self.tr("dialog.download_confirm", files=names, size=size_mb), language=self.translator.locale, action=('Herunterladen', 'Download'), parent=self):
-                self.pending_downloads = ()
-                return
         if self.preset_dialog and self.preset_dialog.winfo_exists():
             self.preset_dialog.destroy()
         self.cancel_event.clear()
@@ -1054,6 +1041,22 @@ class DepthTriciaApp(ctk.CTk):
             self.ui_queue.put(("error", (exc, traceback.format_exc())))
             return
         try:
+            from .runtime_install import runtime_downloads
+            approved = runtime_downloads(self.app_dir, self.pending_runtime) if self.pending_runtime else {}
+            if self.pending_runtime or self.pending_downloads:
+                rows = list(approved.items()) + [(spec.filename, spec.size) for spec in self.pending_downloads]
+                answer = queue.Queue(maxsize=1)
+                self.ui_queue.put(('download_consent', (rows, answer)))
+                while not self.cancel_event.is_set():
+                    try:
+                        if answer.get(timeout=.1):
+                            break
+                        self.cancel_event.set()
+                    except queue.Empty:
+                        continue
+                if self.cancel_event.is_set():
+                    self.ui_queue.put(('cancelled', None))
+                    return
             if self.pending_runtime:
                 from .runtime_install import install_runtime
                 from .downloads import DownloadCancelled
@@ -1061,7 +1064,7 @@ class DepthTriciaApp(ctk.CTk):
                     self.ui_queue.put(("event", ProgressEvent("download", "progress.runtime_install", filename,
                         details={"filename": filename, "percent": received / total * 100})))
                 try:
-                    install_runtime(self.app_dir, confirmed=True, progress=runtime_progress,
+                    install_runtime(self.app_dir, confirmed=True, approved_archives=approved, progress=runtime_progress,
                                     cancelled=self.cancel_event.is_set)
                 except DownloadCancelled:
                     self.ui_queue.put(("cancelled", None))
@@ -1103,6 +1106,13 @@ class DepthTriciaApp(ctk.CTk):
                 kind, payload = self.ui_queue.get_nowait()
                 if kind == "event":
                     self._apply_controller_event(payload)
+                elif kind == "download_consent":
+                    from .download_view import confirm
+                    rows, answer = payload
+                    language = self.translator.locale
+                    note = ('Vorhandene Pakete werden lokal verwendet. Die Verarbeitung läuft nach der Einrichtung offline.'
+                            if language == 'de' else 'Existing packages are used locally. Processing runs offline after setup.')
+                    answer.put(not self.cancel_event.is_set() and confirm(self, rows, language, note))
                 elif kind == "success":
                     total, errors = payload
                     self._finish_success(total, errors)

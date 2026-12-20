@@ -17,6 +17,7 @@ PORTABLE = ROOT / 'portable/DepthTricia'
 DOWNLOADS = ROOT / 'released-inputs'
 CANDIDATE = ROOT / 'title-bar-release'
 SOURCE_FILES = (
+    'src/depthtricia/download_view.py', 'src/depthtricia/runtime_install.py',
     'src/depthtricia/gui_check.py', 'src/depthtricia/gui.py', 'src/depthtricia/app_dialogs.py', 'src/depthtricia/preset_dialog.py', 'src/depthtricia/titlebar.py', 'DESIGN_STANDARD_STEREOTOOLS.txt',
     'TitleBarRelease.spec', 'scripts/prepare_title_bar_release.py',
     'scripts/publish_title_bar_update.py', '.github/dialog-update.json',

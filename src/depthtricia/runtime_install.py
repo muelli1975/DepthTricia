@@ -82,7 +82,25 @@ def missing_runtime(root):
     return data
 
 
-def install_runtime(root, *, confirmed, progress=None, cancelled=None):
+def archive_source(root, asset, files):
+    if all(destination(root, name).is_file()
+           and destination(root, name).stat().st_size == files[name]['size']
+           and digest(destination(root, name)) == files[name]['sha256'] for name in asset['paths']):
+        return 'installed', None
+    for directory in (root / 'runtime_packages', root, root.parent):
+        path = directory / asset['filename']
+        if path.is_file() and path.stat().st_size == asset['size'] and digest(path) == asset['sha256']:
+            return 'local', path
+    return 'download', None
+
+
+def runtime_downloads(root, data):
+    files = {item['path']: item for item in data['files']}
+    return {asset['filename']: asset['size'] for asset in data['archives']
+            if archive_source(root, asset, files)[0] == 'download'}
+
+
+def install_runtime(root, *, confirmed, progress=None, cancelled=None, approved_archives=None):
     if not confirmed:
         raise PermissionError('Installation der Laufzeit wurde nicht bestätigt.')
     data = manifest(root)
@@ -95,19 +113,12 @@ def install_runtime(root, *, confirmed, progress=None, cancelled=None):
     files = {item['path']: item for item in data['files']}
     for asset in data['archives']:
         check_cancelled()
-        # Already installed archives, including a manually supplied checkpoint,
-        # can be verified offline without reinstalling or downloading them.
-        if all(destination(root, name).is_file()
-               and destination(root, name).stat().st_size == files[name]['size']
-               and digest(destination(root, name)) == files[name]['sha256'] for name in asset['paths']):
+        source, archive = archive_source(root, asset, files)
+        if source == 'installed':
             continue
-        archive = None
-        for directory in (root / 'runtime_packages', root, root.parent):
-            candidate = directory / asset['filename']
-            if candidate.is_file() and candidate.stat().st_size == asset['size'] and digest(candidate) == asset['sha256']:
-                archive = candidate
-                break
-        if archive is None:
+        if source == 'download':
+            if approved_archives is not None and asset['filename'] not in approved_archives:
+                raise ValueError('Lokale Paketdateien wurden geändert. Auftrag erneut starten. / Local packages changed. Restart the job.')
             directory = root / 'runtime_packages'
             spec = ModelFile(asset['filename'], asset['url'], asset['size'], asset['sha256'], 'Bundled runtime licenses')
             download_models(directory, (spec,), confirmed=True, progress=progress, cancelled=cancelled)

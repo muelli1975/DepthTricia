@@ -143,3 +143,15 @@ def test_model_manifest_must_match_official_checkpoint(full_app, field, value):
     with pytest.raises(ValueError, match='official checkpoint'):
         runtime_install.install_runtime(app, confirmed=True)
     assert not (app / 'models/depth_pro.pt').exists()
+
+
+def test_local_archive_removed_after_quote_needs_new_consent(split_app, monkeypatch):
+    app, data = split_app
+    assert runtime_install.runtime_downloads(app, data) == {}
+    asset = data['archives'][0]
+    archive = next(app.parent.rglob(asset['filename']))
+    archive.unlink()
+    assert runtime_install.runtime_downloads(app, data) == {asset['filename']: asset['size']}
+    monkeypatch.setattr(runtime_install, 'download_models', deny_download)
+    with pytest.raises(ValueError, match='Local packages changed'):
+        runtime_install.install_runtime(app, confirmed=True, approved_archives={})
