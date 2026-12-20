@@ -28,6 +28,8 @@ jobs:
       - name: Check modal dialogs
         if: runner.os != 'Linux'
         run: python tests/test_app_dialogs.py
+      - name: Verify download rows, wrapped text, totals and both actions
+        run: python tests/test_download_summary.py
       - name: Reuse the published model and runtime archives
         env:
           GH_TOKEN: ${{ github.token }}

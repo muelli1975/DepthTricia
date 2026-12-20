@@ -39,6 +39,40 @@ def check_dialogs(view):
                             (accept if approve else cancel).invoke()
                         with patch.object(view.DownloadDialog, 'wait_window', drive):
                             self.assertEqual(view.confirm(root, rows, lang), approve)
+        def test_wrapped_names_and_fixed_total(self):
+            root = tk.Tk()
+            self.addCleanup(root.destroy)
+            rows = [('Gemeinsame Laufzeit · ' + 'checkpoint-extension_1234567890' * 4, None)]
+            rows.extend((f'Component {i}', 1500000+i) for i in range(26))
+            for language in ('de', 'en'):
+                for scale in (1.0, 1.5, 2.0):
+                    root.tk.call('tk', 'scaling', scale)
+                    for width in (410, 650):
+                        root.geometry(f'{width}x420')
+                        panel = view.DownloadList(root, language)
+                        panel.pack(fill='x')
+                        panel.update_rows(rows)
+                        root.update()
+                        names, amounts = [panel.canvas.find_withtag(t) for t in ('name','amount')]
+                        self.assertEqual(len(names),len(rows))
+                        self.assertEqual(len(amounts),len(rows))
+                        for name, amount in zip(names,amounts):
+                            left = panel.canvas.bbox(name)
+                            right = panel.canvas.bbox(amount)
+                            self.assertGreaterEqual(left[0],0)
+                            self.assertLess(left[2], right[0])
+                            self.assertLessEqual(right[2],panel.canvas.winfo_width())
+                        first = panel.canvas.bbox(names[0])
+                        self.assertGreater(first[3]-first[1],panel.face.metrics('linespace'))
+                        y = panel.total.winfo_rooty()
+                        panel.canvas.yview_moveto(1)
+                        root.update()
+                        self.assertLess(panel.canvas.canvasy(0),panel.canvas.bbox(names[-1])[3])
+                        self.assertGreaterEqual(panel.canvas.canvasy(panel.canvas.winfo_height()),panel.canvas.bbox(names[-1])[3])
+                        self.assertEqual(panel.total.winfo_rooty(),y)
+                        self.assertLessEqual(y+panel.total.winfo_height(),root.winfo_rooty()+root.winfo_height())
+                        panel.destroy()
+
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(DownloadTest)
     return unittest.TextTestRunner().run(suite).wasSuccessful()
 

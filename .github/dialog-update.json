@@ -2,10 +2,10 @@
   "repository": "muelli1975/DepthTricia",
   "tag": "v1.0",
   "branch": "main",
-  "previous_tag": "dd0aa3fa179e207b367ae9d87bd5655eda737574",
+  "previous_tag": "bebc2c092163f59fd50403a093b2eb56cd84e60c",
   "release_id": 412460164,
   "assets": {
-    "DepthTricia_1.0.zip": "sha256:a70caf0d96b4a56b5bf5efadc01a47619f2cbebaa0c86081a3b4b64c08ce6814",
+    "DepthTricia_1.0.zip": "sha256:43ba7da2e7fddab9f2e3aaa097ef870631a9bb471991f32c412ccaf6a9620430",
     "DepthTricia_Models_DepthPro_1.0.zip": "sha256:4b4f26cd630f6cef10ebefe1c15d4ca214f884e6d062166b94eb5c133b1e8bba",
     "DepthTricia_Runtime_1.0_01.zip": "sha256:7c1bffc8dce4b3cf595235b6b6e03dc39a2a8a8e77128dd587610b41adbd3530",
     "DepthTricia_Runtime_1.0_02.zip": "sha256:05b87757a163433f550a33a554522acd2f5b6b079e366ca06628213aa130c917",

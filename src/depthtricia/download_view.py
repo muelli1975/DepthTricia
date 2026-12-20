@@ -42,34 +42,74 @@ def component_rows(files):
     return rows
 
 
-class DownloadList(ttk.Frame):
-    def __init__(self, parent, language, height=3):
-        super().__init__(parent)
+class DownloadList(tk.Frame):
+    """Wrap component names at the actual column width and keep the total fixed."""
+    def __init__(self, parent, language, height=3, *, preload=True):
+        super().__init__(parent, background='#202020')
         self.language = language
         german = language == 'de'
-        self.table = ttk.Treeview(self, columns=('component', 'size'), show='headings',
-                                  height=height, selectmode='browse', takefocus=True)
-        self.table.heading('component', text='Komponente' if german else 'Component', anchor='w')
-        self.table.heading('size', text='Downloadgröße' if german else 'Download size', anchor='e')
-        self.table.column('component', anchor='w', width=290, minwidth=100)
-        self.table.column('size', anchor='e', width=135, stretch=False)
-        self.table.grid(row=0, column=0, sticky='nsew')
-        scroll = ttk.Scrollbar(self, orient='vertical', command=self.table.yview)
-        scroll.grid(row=0, column=1, sticky='ns')
-        self.table.configure(yscrollcommand=scroll.set)
-        self.columnconfigure(0, weight=1)
-        self.total_font = font.nametofont('TkDefaultFont', self).copy()
-        self.total_font.configure(weight='bold')
-        self.total = ttk.Label(self, anchor='e', font=self.total_font)
-        self.total.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(3, 0))
+        self.rows = []
+        self.face = font.nametofont('TkDefaultFont', self)
+        self.bold = self.face.copy()
+        self.bold.configure(weight='bold')
+        line = self.face.metrics('linespace')
+        column = tk.Frame(self, background='#202020')
+        column.pack(fill='x', padx=8, pady=(4, 2))
+        left = ('Ausstehende Downloads' if german else 'Pending downloads') if preload else (
+            'Komponente' if german else 'Component')
+        tk.Label(column, text=left, font=self.bold, background='#202020',
+                 foreground='#c6a95e', anchor='w').pack(side='left')
+        tk.Label(column, text='Downloadgröße' if german else 'Download size', font=self.bold,
+                 background='#202020', foreground='#c6a95e').pack(side='right')
+        area = tk.Frame(self, background='#181818')
+        area.pack(fill='x')
+        self.canvas = tk.Canvas(area, bg='#181818', highlightthickness=0, borderwidth=0,
+                                height=(line + 5)*height, width=self.face.measure('0')*45,
+                                takefocus=True, yscrollincrement=max(1,line//2))
+        self.bar = ttk.Scrollbar(area, orient='vertical', command=self.canvas.yview)
+        self.bar.pack(side='right', fill='y')
+        self.canvas.pack(side='left', fill='both', expand=True)
+        self.canvas.configure(yscrollcommand=self.bar.set)
+        self.canvas.bind('<Configure>', lambda _: self.draw())
+        for event, units in (('<Up>',-1),('<Down>',1),('<Button-4>',-3),('<Button-5>',3)):
+            self.canvas.bind(event, lambda _, units=units: self.scroll(units))
+        self.canvas.bind('<MouseWheel>', lambda e: self.scroll(-3 if e.delta > 0 else 3))
+        self.total = tk.Label(self, anchor='e', justify='right', font=self.bold,
+                              bg='#202020', fg='#f2f2f2')
+        self.total.pack(fill='x', padx=8, pady=(3, 5))
+        self.bind('<Configure>', lambda e: self.total.configure(wraplength=max(1,e.width-16)))
+        self.update_rows([])
+
+    def scroll(self, units):
+        self.canvas.yview_scroll(units, 'units')
+        return 'break'
+
+    def draw(self):
+        canvas = self.canvas
+        width = canvas.winfo_width()
+        if width < 10:
+            return
+        canvas.delete('all')
+        german = self.language == 'de'
+        unknown = 'Größe unbekannt' if german else 'Size unknown'
+        amounts = [unknown if size is None else format_size(size,self.language) for _,size in self.rows]
+        size_width = max((self.face.measure(text) for text in amounts), default=0)
+        name_width = max(1, width - size_width - 28)
+        y = 3
+        for (name, _), amount in zip(self.rows, amounts):
+            item = canvas.create_text(8, y, text=name, width=name_width, font=self.face,
+                                      fill='#f2f2f2', anchor='nw', tags='name')
+            number = canvas.create_text(width-8, y, text=amount, font=self.face,
+                                        fill='#f2f2f2', anchor='ne', tags='amount')
+            y = max(canvas.bbox(item)[3],canvas.bbox(number)[3]) + 4
+        canvas.configure(scrollregion=(0,0,width,max(y,canvas.winfo_height())))
 
     def update_rows(self, rows):
-        german = self.language == 'de'
-        self.table.delete(*self.table.get_children())
-        for label, size in rows:
-            amount = ('Größe unbekannt' if german else 'Size unknown') if size is None else format_size(size, self.language)
-            self.table.insert('', 'end', values=(label, amount))
-        prefix = 'Download gesamt' if german else 'Total download'
+        if self.rows != rows:
+            self.rows = list(rows)
+            self.canvas.yview_moveto(0)
+            self.draw()
+        prefix = 'Download gesamt' if self.language == 'de' else 'Total download'
         self.total.configure(text=f'{prefix}   {summary(rows, self.language)}')
 
 
@@ -98,7 +138,7 @@ class DownloadDialog(simpledialog.Dialog):
         tk.Label(master, text=text, wraplength=480, justify='left', anchor='w',
                  bg='#202020', fg='#f2f2f2').pack(fill='x', padx=8, pady=6)
         if self.rows:
-            listing = DownloadList(master, self.language, height=min(7, len(self.rows)))
+            listing = DownloadList(master, self.language, height=max(3, min(7, len(self.rows))), preload=False)
             listing.pack(fill='both', expand=True, padx=8)
             listing.update_rows(self.rows)
         if self.note:
