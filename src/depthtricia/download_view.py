@@ -1,4 +1,5 @@
 """Bilingual download consent and selection summary for portable applications."""
+import sys
 import tkinter as tk
 from pathlib import PurePosixPath
 from tkinter import font, simpledialog, ttk
@@ -46,6 +47,8 @@ class DownloadList(tk.Frame):
     """Wrap component names at the actual column width and keep the total fixed."""
     def __init__(self, parent, language, height=3, *, preload=True):
         super().__init__(parent, background='#202020')
+        from .app_dialogs import configure_dialog_styles
+        configure_dialog_styles(self)
         self.language = language
         german = language == 'de'
         self.rows = []
@@ -53,21 +56,20 @@ class DownloadList(tk.Frame):
         self.bold = self.face.copy()
         self.bold.configure(weight='bold')
         line = self.face.metrics('linespace')
-        column = tk.Frame(self, background='#202020')
+        self.column = column = tk.Frame(self, background='#202020')
         column.pack(fill='x', padx=8, pady=(4, 2))
         left = ('Ausstehende Downloads' if german else 'Pending downloads') if preload else (
             'Komponente' if german else 'Component')
         tk.Label(column, text=left, font=self.bold, background='#202020',
-                 foreground='#c6a95e', anchor='w').pack(side='left')
+                 foreground='#c6a95e', anchor='w', padx=0, borderwidth=0).pack(side='left')
         tk.Label(column, text='Downloadgröße' if german else 'Download size', font=self.bold,
-                 background='#202020', foreground='#c6a95e').pack(side='right')
+                 background='#202020', foreground='#c6a95e', padx=0, borderwidth=0).pack(side='right')
         area = tk.Frame(self, background='#181818')
         area.pack(fill='x')
         self.canvas = tk.Canvas(area, bg='#181818', highlightthickness=0, borderwidth=0,
-                                height=(line + 5)*height, width=self.face.measure('0')*45,
+                                height=6+(line + 5)*height, width=self.face.measure('0')*45,
                                 takefocus=True, yscrollincrement=max(1,line//2))
-        self.bar = ttk.Scrollbar(area, orient='vertical', command=self.canvas.yview)
-        self.bar.pack(side='right', fill='y')
+        self.bar = ttk.Scrollbar(area, orient='vertical', command=self.canvas.yview, style='Dialog.Vertical.TScrollbar')
         self.canvas.pack(side='left', fill='both', expand=True)
         self.canvas.configure(yscrollcommand=self.bar.set)
         self.canvas.bind('<Configure>', lambda _: self.draw())
@@ -75,9 +77,8 @@ class DownloadList(tk.Frame):
             self.canvas.bind(event, lambda _, units=units: self.scroll(units))
         self.canvas.bind('<MouseWheel>', lambda e: self.scroll(-3 if e.delta > 0 else 3))
         self.total = tk.Label(self, anchor='e', justify='right', font=self.bold,
-                              bg='#202020', fg='#f2f2f2')
+                              bg='#202020', fg='#f2f2f2', padx=0, borderwidth=0)
         self.total.pack(fill='x', padx=8, pady=(3, 5))
-        self.bind('<Configure>', lambda e: self.total.configure(wraplength=max(1,e.width-16)))
         self.update_rows([])
 
     def scroll(self, units):
@@ -89,20 +90,39 @@ class DownloadList(tk.Frame):
         width = canvas.winfo_width()
         if width < 10:
             return
-        canvas.delete('all')
         german = self.language == 'de'
         unknown = 'Größe unbekannt' if german else 'Size unknown'
         amounts = [unknown if size is None else format_size(size,self.language) for _,size in self.rows]
         size_width = max((self.face.measure(text) for text in amounts), default=0)
-        name_width = max(1, width - size_width - 28)
-        y = 3
-        for (name, _), amount in zip(self.rows, amounts):
-            item = canvas.create_text(8, y, text=name, width=name_width, font=self.face,
-                                      fill='#f2f2f2', anchor='nw', tags='name')
-            number = canvas.create_text(width-8, y, text=amount, font=self.face,
-                                        fill='#f2f2f2', anchor='ne', tags='amount')
-            y = max(canvas.bbox(item)[3],canvas.bbox(number)[3]) + 4
-        canvas.configure(scrollregion=(0,0,width,max(y,canvas.winfo_height())))
+        height = canvas.winfo_height()
+
+        def paint(available):
+            canvas.delete('all')
+            name_width = max(1, available - size_width - 28)
+            y = 3
+            for (name, _), amount in zip(self.rows, amounts):
+                item = canvas.create_text(8, y, text=name, width=name_width, font=self.face,
+                                          fill='#f2f2f2', anchor='nw', tags='name')
+                number = canvas.create_text(available-8, y, text=amount, font=self.face,
+                                            fill='#f2f2f2', anchor='ne', tags='amount')
+                y = max(canvas.bbox(item)[3],canvas.bbox(number)[3]) + 4
+            return y
+
+        # Measure at the full width first. A scrollbar must never make itself
+        # necessary by taking space away from an otherwise fitting file name.
+        end = paint(width)
+        gutter = self.bar.winfo_reqwidth() if end > height else 0
+        if gutter:
+            self.bar.place(relx=1, y=0, relheight=1, anchor='ne')
+            self.bar.lift()
+            end = paint(width - gutter)
+        else:
+            self.bar.place_forget()
+            canvas.yview_moveto(0)
+        self.column.pack_configure(padx=(8, 8 + gutter))
+        self.total.pack_configure(padx=(8, 8 + gutter))
+        self.total.configure(wraplength=max(1, width - gutter - 16))
+        canvas.configure(scrollregion=(0, 0, width, max(end, height)))
 
     def update_rows(self, rows):
         if self.rows != rows:
@@ -111,6 +131,48 @@ class DownloadList(tk.Frame):
             self.draw()
         prefix = 'Download gesamt' if self.language == 'de' else 'Total download'
         self.total.configure(text=f'{prefix}   {summary(rows, self.language)}')
+
+
+def refresh_download_caption(window):
+    """Refresh this dialog's native frame on older Windows compositors."""
+    if sys.platform != 'win32' or sys.getwindowsversion().build >= 22000:
+        return
+    import ctypes
+    from ctypes import wintypes
+    from .titlebar import restyle_tk_titlebar
+
+    def refresh():
+        if not window.winfo_ismapped() or not restyle_tk_titlebar(window):
+            return
+        hwnd = int(window.tk.call('wm', 'frame', window._w), 0)
+        user = ctypes.WinDLL('user32', winmode=0x00000800)
+        user.GetActiveWindow.restype = wintypes.HWND
+        message = user.SendMessageW
+        message.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+        message.restype = wintypes.LPARAM
+        # WM_NCACTIVATE redraws the non-client area without moving keyboard focus.
+        active = user.GetActiveWindow() == hwnd
+        if active:
+            message(hwnd, 0x0086, 0, 0)
+        message(hwnd, 0x0086, int(active), 0)
+
+    pending = None
+
+    def schedule(event):
+        nonlocal pending
+        if event.widget is window:
+            if pending is not None:
+                window.after_cancel(pending)
+            # The shared titlebar handler repeats its repaint after 100 ms.
+            pending = window.after(125, refresh)
+
+    def cancel(event):
+        if event.widget is window and pending is not None:
+            window.after_cancel(pending)
+
+    window.bind('<Map>', schedule, add='+')
+    window.bind('<FocusIn>', schedule, add='+')
+    window.bind('<Destroy>', cancel, add='+')
 
 
 class DownloadDialog(simpledialog.Dialog):
@@ -129,6 +191,9 @@ class DownloadDialog(simpledialog.Dialog):
                 previous.grab_set()
 
     def body(self, master):
+        from .app_dialogs import configure_dialog_styles
+        configure_dialog_styles(self)
+        refresh_download_caption(self)
         self.configure(background='#202020')
         master.configure(background='#202020')
         text = ('Für diesen Auftrag müssen folgende Komponenten heruntergeladen werden.' if self.german else
@@ -150,8 +215,8 @@ class DownloadDialog(simpledialog.Dialog):
         actions.pack(fill='x', padx=12, pady=8)
         text = ('Herunterladen und starten' if self.german else 'Download and start') if self.rows else (
                 'Einrichten und starten' if self.german else 'Set up and start')
-        ttk.Button(actions, text=text, command=self.ok).pack(side='right')
-        cancel = ttk.Button(actions, text='Abbrechen' if self.german else 'Cancel', command=self.cancel)
+        ttk.Button(actions, style='Dialog.TButton', text=text, command=self.ok).pack(side='right')
+        cancel = ttk.Button(actions, style='Dialog.TButton', text='Abbrechen' if self.german else 'Cancel', command=self.cancel)
         cancel.pack(side='right', padx=6)
         self.initial_focus = cancel
         self.bind('<Escape>', self.cancel)

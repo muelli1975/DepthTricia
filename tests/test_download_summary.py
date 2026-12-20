@@ -10,8 +10,53 @@ import unittest
 from unittest.mock import patch
 
 
+def assert_dark_caption(window):
+    """Sample the visible native caption after Windows finishes painting it."""
+    import ctypes
+    from ctypes import wintypes
+    import time
+    window.lift()
+    window.update()
+    user = ctypes.WinDLL('user32')
+    hwnd = wintypes.HWND(int(window.tk.call('wm', 'frame', window._w), 0))
+    user.SetForegroundWindow(hwnd)
+    for _ in range(12):
+        window.update()
+        time.sleep(.04)
+    rect = wintypes.RECT()
+    assert user.GetWindowRect(hwnd, ctypes.byref(rect))
+    y = (rect.top + window.winfo_rooty()) // 2
+    user.GetDC.restype = wintypes.HDC
+    dc = user.GetDC(None)
+    assert dc
+    try:
+        gdi = ctypes.WinDLL('gdi32')
+        gdi.GetPixel.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
+        gdi.GetPixel.restype = wintypes.DWORD
+        colors = [gdi.GetPixel(dc, rect.left + (rect.right-rect.left)*pct//100, y)
+                  for pct in range(45, 70)]
+        assert all(rgb != 0xffffffff for rgb in colors)
+        assert sum(max(rgb & 255, (rgb >> 8) & 255, (rgb >> 16) & 255) <= 64
+                   for rgb in colors) > len(colors)//2, colors
+    finally:
+        user.ReleaseDC(None, wintypes.HDC(dc))
+
+
 def check_dialogs(view):
     class DownloadTest(unittest.TestCase):
+        @unittest.skipUnless(__import__('sys').platform == 'win32', 'native Windows caption')
+        def test_native_download_caption(self):
+            from depthtricia.titlebar import install_tk_titlebars
+            root = tk.Tk()
+            self.addCleanup(root.destroy)
+            install_tk_titlebars(root)
+            root.update()
+            def drive(dialog, window):
+                assert_dark_caption(dialog)
+                dialog.cancel()
+            with patch.object(view.DownloadDialog, 'wait_window', drive):
+                self.assertFalse(view.confirm(root, [('Model', 2000)], 'de'))
+
         def test_amounts(self):
             self.assertEqual(view.format_size(999, 'de'), '999 Byte')
             self.assertEqual(view.format_size(1000, 'de'), '1,0 kB')
@@ -39,6 +84,30 @@ def check_dialogs(view):
                             (accept if approve else cancel).invoke()
                         with patch.object(view.DownloadDialog, 'wait_window', drive):
                             self.assertEqual(view.confirm(root, rows, lang), approve)
+        def test_scrollbar_only_for_overflow_and_amounts_align(self):
+            root = tk.Tk()
+            self.addCleanup(root.destroy)
+            root.geometry('470x400')
+            short = [('Modell', 6938040682), ('Laufzeit', 2054382457), ('Entpacker', 600064)]
+            for lang in ('de', 'en'):
+                panel = view.DownloadList(root, lang)
+                panel.pack(fill='x')
+                for rows, overflow in ((short, False), (short * 7, True), (short[:1], False), ([],False)):
+                    panel.update_rows(rows)
+                    root.update()
+                    self.assertEqual(bool(panel.bar.winfo_ismapped()), overflow)
+                    if overflow:
+                        self.assertEqual(panel.bar.winfo_rootx() + panel.bar.winfo_width(),
+                                         panel.canvas.winfo_rootx() + panel.canvas.winfo_width())
+                    else:
+                        self.assertEqual(panel.canvas.yview(), (0.0, 1.0))
+                    heading = panel.column.winfo_children()[-1]
+                    right = heading.winfo_rootx() + heading.winfo_width()
+                    self.assertEqual(panel.total.winfo_rootx() + panel.total.winfo_width(), right)
+                    for number in panel.canvas.find_withtag('amount'):
+                        self.assertEqual(panel.canvas.winfo_rootx() + panel.canvas.coords(number)[0], right)
+                panel.destroy()
+
         def test_wrapped_names_and_fixed_total(self):
             root = tk.Tk()
             self.addCleanup(root.destroy)
