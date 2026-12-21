@@ -281,7 +281,7 @@ class DepthTriciaApp(ctk.CTk):
         ).grid(row=0, column=0, sticky="w", padx=24, pady=(18, 2))
         ctk.CTkLabel(
             header, text=self.tr("app.subtitle"), font=ctk.CTkFont(family=FONT_FAMILY, size=14),
-            text_color=TEXT_MUTED, wraplength=220, justify="left",
+            text_color=TEXT_MUTED,
         ).grid(row=1, column=0, sticky="w", padx=24, pady=(0, 16))
         language_values = ["Deutsch", "English"]
         current = "English" if self.translator.locale == "en" else "Deutsch"
