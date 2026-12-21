@@ -1,6 +1,8 @@
 from __future__ import annotations
 import hashlib
 import json
+import ssl
+import sys
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -36,6 +38,15 @@ def verify_model(directory: Path, spec: ModelFile) -> None:
         pass  # Read-only supplied models remain usable.
 
 
+def _open_download(request: Request):
+    if sys.platform == "win32":
+        from truststore import SSLContext
+
+        # Use the Windows chain engine, including its intermediate certificate lookup.
+        return urlopen(request, timeout=30, context=SSLContext(ssl.PROTOCOL_TLS_CLIENT))
+    return urlopen(request, timeout=30)
+
+
 def download_models(directory: Path, files: tuple[ModelFile, ...], *,
                     confirmed: bool, progress=None, cancelled=None) -> None:
     """The GUI asks first. This function never obtains or assumes consent."""
@@ -51,7 +62,7 @@ def download_models(directory: Path, files: tuple[ModelFile, ...], *,
         digest = hashlib.sha256()
         try:
             request = Request(spec.url, headers={"User-Agent": "DepthTricia/1.0"})
-            with urlopen(request, timeout=30) as response, partial.open("wb") as handle:
+            with _open_download(request) as response, partial.open("wb") as handle:
                 while True:
                     if cancelled and cancelled():
                         raise DownloadCancelled("Download abgebrochen.")
