@@ -34,6 +34,7 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url "https://download.pytorch.org/whl/$env:TORCH_BACKEND"
+          if ($LASTEXITCODE) { throw 'PyTorch installation failed' }
           python -m pip install -r requirements.txt pyinstaller==6.16.0 pytest==8.4.2
       - name: Check preset editor and responsive layout
         run: python scripts/check_gui.py
@@ -44,13 +45,32 @@ jobs:
           path: build/gui-check/*.png
           retention-days: 7
       - run: python scripts/prepare_runtime.py
-      - run: python scripts/prepare_tools.py
-      - run: python -m pytest -q
-      - name: Prepare models
+      - name: Recover the original ExifTool and pinned model files from verified 1.0 archives
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          if ($env:BUNDLE_DA3 -eq 'true') { python scripts/download_models.py da2 da3 depthpro --confirm }
-          else { python scripts/download_models.py da2 depthpro --confirm }
+          $parts = @{
+            'DepthTricia_1.0.zip' = '5197c9c53e18ca9c969236a99a45cd2b7267d2dd0bfb1b81bfcad6aa8b931ad4'
+            'DepthTricia_Models_DepthPro_1.0.zip' = '4b4f26cd630f6cef10ebefe1c15d4ca214f884e6d062166b94eb5c133b1e8bba'
+          }
+          foreach ($part in $parts.Keys) {
+            gh release download v1.0 -p $part --dir original
+            if ($LASTEXITCODE) { throw "Download failed for $part" }
+            $file = "original/$part"
+            if ((Get-FileHash $file).Hash -ne $parts[$part]) { throw "Unexpected SHA256 for $part" }
+            7z x $file -ooriginal -bso0 -y 'DepthTricia/tools/*' 'DepthTricia/models/*'
+            if ($LASTEXITCODE) { throw "Cannot extract $part" }
+            Remove-Item $file
+          }
+          Move-Item original/DepthTricia/tools tools
+          Move-Item original/DepthTricia/models models
+          if (!(Test-Path tools/exiftool.exe)) { throw 'Missing ExifTool' }
+          ./tools/exiftool.exe -ver
+          if ($LASTEXITCODE) { throw 'ExifTool failed' }
+      - run: python -m pytest -q
+      - name: Check model availability before building
+        run: python scripts/download_models.py da2 da3 depthpro --confirm
       - run: python -m PyInstaller --noconfirm --clean DepthTricia.spec
       - name: Prepare portable folder
         shell: pwsh
@@ -62,6 +82,13 @@ jobs:
         run: |
           python scripts/package_release.py --archive-only
           if ($LASTEXITCODE) { throw 'Could not create ZIP' }
+      - name: Save the exact test archive before running GUI checks
+        uses: actions/upload-artifact@v4
+        with:
+          name: DepthTricia-exe-check
+          path: dist/DepthTricia_1.0.zip
+          retention-days: 1
+          compression-level: 0
       - name: Check the freshly extracted EXE and actual dialog borders (DE and EN)
         shell: pwsh
         run: |
@@ -78,8 +105,10 @@ jobs:
             if ($LASTEXITCODE) { throw "Dialog tests failed for $language" }
           }
       - name: Check local runtime installation and CPU conversion on the extracted EXE
+        if: ${{ !cancelled() && hashFiles('extracted/DepthTricia/DepthTricia.exe') != '' }}
         shell: pwsh
         run: |
+          if ((Get-FileHash extracted/DepthTricia/DepthTricia.exe).Hash -ne (Get-FileHash dist/DepthTricia/DepthTricia.exe).Hash) { throw 'Different EXE' }
           Remove-Item extracted/DepthTricia/settings.json -ErrorAction SilentlyContinue
           Get-ChildItem dist/DepthTricia_Runtime_*.zip,dist/DepthTricia_Models_*.zip | ForEach-Object {
             New-Item -ItemType HardLink -Path "extracted/$($_.Name)" -Target $_.FullName
@@ -99,6 +128,7 @@ jobs:
             extracted/DepthTricia/depthtricia_error.log
           retention-days: 7
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || github.ref_name == 'main'
         with:
           name: DepthTricia-development
           path: |
