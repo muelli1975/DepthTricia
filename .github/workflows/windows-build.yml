@@ -1,7 +1,7 @@
 name: Windows development build
 on:
   push:
-    branches: [main]
+    branches: [main, verify/keyboard-dec22-1.0]
   workflow_dispatch:
     inputs:
       torch_backend:
@@ -13,11 +13,16 @@ on:
         description: Try to bundle DA3 in the main ZIP
         type: boolean
         default: true
+permissions:
+  contents: read
 jobs:
   build:
-    if: github.event_name != 'push' || github.event.head_commit.message != 'Refresh DepthTricia 1.0 title bars'
-    runs-on: windows-latest
+    if: github.event_name != 'push' || (github.ref_name == 'main' && github.event.head_commit.message != 'Refresh DepthTricia 1.0 title bars') || contains(github.event.head_commit.message, '[windows-test]')
+    runs-on: windows-2025
+    timeout-minutes: 75
     env:
+      PIP_NO_CACHE_DIR: '1'
+      PYTHONUTF8: '1'
       TORCH_BACKEND: ${{ inputs.torch_backend || 'cu128' }}
       BUNDLE_DA3: ${{ github.event_name == 'push' || inputs.bundle_da3 }}
     steps:
@@ -52,14 +57,47 @@ jobs:
         run: |
           if ($env:BUNDLE_DA3 -eq 'true') { python scripts/package_release.py --prepare-only }
           else { python scripts/package_release.py --prepare-only --without-da3 }
-      - name: Verify packaged executable on CPU
+      - name: Archive the portable application
         shell: pwsh
         run: |
+          python scripts/package_release.py --archive-only
+          if ($LASTEXITCODE) { throw 'Could not create ZIP' }
+      - name: Check the freshly extracted EXE and actual dialog borders (DE and EN)
+        shell: pwsh
+        run: |
+          $env:EXPECTED_EXE = (Get-FileHash dist/DepthTricia/DepthTricia.exe).Hash.ToLowerInvariant()
+          Get-FileHash dist/DepthTricia_1.0.zip | Format-List
+          7z x dist/DepthTricia_1.0.zip -oextracted -bso0
+          if ($LASTEXITCODE) { throw 'Failed to extract the application archive' }
+          python -m pip install rapidocr-onnxruntime psutil
+          if ($LASTEXITCODE) { throw 'Could not install desktop test dependencies' }
+          Set-DisplayResolution -Width 1600 -Height 900 -Force
+          foreach ($language in @('de','en')) {
+            $env:DIALOG_LANG=$language
+            python scripts/check_packaged_dialogs.py
+            if ($LASTEXITCODE) { throw "Dialog tests failed for $language" }
+          }
+      - name: Check local runtime installation and CPU conversion on the extracted EXE
+        shell: pwsh
+        run: |
+          Remove-Item extracted/DepthTricia/settings.json -ErrorAction SilentlyContinue
+          Get-ChildItem dist/DepthTricia_Runtime_*.zip,dist/DepthTricia_Models_*.zip | ForEach-Object {
+            New-Item -ItemType HardLink -Path "extracted/$($_.Name)" -Target $_.FullName
+          }
           $report = Join-Path (Get-Location) 'dist/smoke-test.json'
-          $process = Start-Process dist/DepthTricia/DepthTricia.exe -ArgumentList @('--smoke-test', $report) -WindowStyle Hidden -Wait -PassThru
+          $process = Start-Process extracted/DepthTricia/DepthTricia.exe -ArgumentList @('--smoke-test', $report) -WindowStyle Hidden -Wait -PassThru
           if (Test-Path $report) { Get-Content $report }
           if ($process.ExitCode -ne 0 -or !(Test-Path $report)) { throw 'Packaged executable smoke test failed.' }
-      - run: python scripts/package_release.py --archive-only
+      - name: Retain desktop checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DepthTricia-dialog-checks
+          path: |
+            captures/
+            dist/smoke-test.json
+            extracted/DepthTricia/depthtricia_error.log
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: DepthTricia-development

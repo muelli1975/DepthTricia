@@ -1,3 +1,4 @@
+from .dialog_buttons import DialogButton
 from dataclasses import asdict
 from depthtricia import app_dialogs as messagebox
 from pathlib import Path
@@ -73,7 +74,7 @@ class PresetDialog(ctk.CTkToplevel):
                                      (2, "preset.cancel", self.destroy),
                                      (3, "preset.save", self.save)):
             style = "Primary.Dialog.TButton" if key == "preset.save" else "Dialog.TButton"
-            button = ttk.Button(buttons, text=app.tr(key), command=command, style=style)
+            button = DialogButton(buttons, text=app.tr(key), command=command, style=style)
             button.grid(row=0, column=column, padx=(0 if column == 0 else 8, 0))
             if key == "preset.delete" and not self.editing_name:
                 button.state(["disabled"])
