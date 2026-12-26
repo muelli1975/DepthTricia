@@ -45,9 +45,34 @@ APP_NAME = "DepthTricia"
 ERROR_LOG_NAME = "depthtricia_error.log"
 
 
+
+def _bind_entry_focus(root):
+    # CTk draws its own border around the native Entry. Restore the exact
+    # per-field style on exit, including the original corner geometry.
+    def enter(event):
+        field = event.widget.master
+        if not isinstance(field, (ctk.CTkEntry, ctk.CTkComboBox)):
+            return
+        if field.cget('state') == 'disabled' or hasattr(field, '_focus_edge'):
+            return
+        field._focus_edge = (field.cget('border_color'), field.cget('border_width'))
+        field.configure(border_color='#c6a95e', border_width=1)
+
+    def leave(event):
+        field = event.widget.master
+        if hasattr(field, '_focus_edge'):
+            color, width = field._focus_edge
+            del field._focus_edge
+            field.configure(border_color=color, border_width=width)
+
+    root.bind_class('Entry', '<FocusIn>', enter, add='+')
+    root.bind_class('Entry', '<FocusOut>', leave, add='+')
+
+
 class DepthTriciaApp(ctk.CTk):
     def __init__(self, app_dir: Path, *, settings_path: Path | None = None) -> None:
         super().__init__()
+        _bind_entry_focus(self)
         self.withdraw()
         self.attributes("-alpha", 0.0)
         self.app_dir = app_dir

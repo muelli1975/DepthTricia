@@ -38,6 +38,34 @@ class DialogTest(unittest.TestCase):
                     self.assertEqual(dialogs.askyesno('Test', 'Example', parent=self.window,
                                      language=language, action=('Löschen','Delete')), confirm)
 
+    def test_solid_focus_and_hover_on_dialog_actions(self):
+        from tkinter import ttk
+        from depthtricia.dialog_buttons import DialogButton
+
+        style = ttk.Style(self.window)
+        original = style.theme_use()
+        dialogs.configure_dialog_styles(self.window)
+        parent = tk.Toplevel(self.window)
+        for role in ('Download.Dialog.TButton', 'Dialog.TButton', 'Primary.Dialog.TButton'):
+            with self.subTest(role=role):
+                button = DialogButton(parent, style=role)
+                button.pack()
+                self.window.update()
+                name = button.cget('style')
+                self.assertIn('DialogAction.border', str(style.layout(name)))
+                for state, edge, bevel in [
+                    ((), '#333333', '#181818'),
+                    (('focus',), '#c6a95e', '#181818'),
+                    (('active',), '#9c7c38', '#9c7c38'),
+                    (('focus', 'active'), '#c6a95e', '#9c7c38'),
+                    (('focus', 'active', 'user1'), '#9c7c38', '#9c7c38'),
+                    (('disabled', 'active'), '#333333', '#181818'),
+                ]:
+                    self.assertEqual(style.lookup(name, 'bordercolor', state), edge)
+                    for option in ('darkcolor', 'lightcolor'):
+                        self.assertEqual(style.lookup(name, option, state), bevel)
+        self.assertEqual(style.theme_use(), original)
+
     def test_name_and_escape(self):
         for save in (True, False):
             def action(dialog):
