@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "depthtricia"
-version = "1.0"
+version = "1.1"
 requires-python = ">=3.12"
 description = "Local depth-map-based 2D-to-stereo-3D image conversion"
 license = "MIT"

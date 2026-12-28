@@ -1,3 +1,4 @@
+from . import ui_ctk as ui_widgets
 from .dialog_buttons import DialogButton
 from dataclasses import asdict
 from depthtricia import app_dialogs as messagebox
@@ -53,11 +54,11 @@ class PresetDialog(ctk.CTkToplevel):
                      dropdown_hover_color=LANGUAGE_DROPDOWN_HOVER, dropdown_text_color=TEXT)
         self.row(0, "preset.name", self.name)
         self.label(1, "label.depth_model")
-        self.model_menu = ctk.CTkOptionMenu(self, variable=self.model,
+        self.model_menu = ui_widgets.CTkOptionMenu(self, variable=self.model,
             values=list(DEPTH_MODELS.values()), command=self.choose_model, dynamic_resizing=False, **style)
         self.model_menu.grid(row=1, column=1, padx=18, pady=8, sticky="ew")
         self.label(2, "label.device")
-        ctk.CTkOptionMenu(self, variable=self.device, values=list(self.device_names.values()),
+        ui_widgets.CTkOptionMenu(self, variable=self.device, values=list(self.device_names.values()),
             dynamic_resizing=False, **style).grid(row=2, column=1, padx=18, pady=8, sticky="ew")
         self.label(3, "preset.resolution")
         self.res_menu = ctk.CTkComboBox(self, variable=self.resolution,

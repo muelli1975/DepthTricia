@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from . import ui_standard as ui
 import queue
 import sys
 import threading
@@ -15,6 +16,7 @@ except ModuleNotFoundError as exc:
         "customtkinter ist nicht installiert. Bitte im DepthTricia-venv installieren."
     ) from exc
 
+from . import ui_ctk as ui_widgets
 from . import __version__
 from .titlebar import install_tk_titlebars
 from .cache import clear_temporary_files
@@ -72,6 +74,7 @@ def _bind_entry_focus(root):
 class DepthTriciaApp(ctk.CTk):
     def __init__(self, app_dir: Path, *, settings_path: Path | None = None) -> None:
         super().__init__()
+        ui.install(self)
         _bind_entry_focus(self)
         self.withdraw()
         self.attributes("-alpha", 0.0)
@@ -90,8 +93,11 @@ class DepthTriciaApp(ctk.CTk):
         ctk.set_appearance_mode("dark")
         install_tk_titlebars(self)
         self.title(f"{APP_NAME} – {__version__}")
-        self.geometry("1280x880")
-        self.minsize(1100, 700)
+        scale = self._get_window_scaling()
+        width = min(1280, int((self.winfo_screenwidth() - 40) / scale))
+        height = min(880, int((self.winfo_screenheight() - 90) / scale))
+        self.geometry(f"{width}x{height}")
+        self.minsize(min(1100, width), min(700, height))
         self.configure(fg_color=BG_MAIN)
         icon_path = self.app_dir / "assets" / "depthtricia.ico"
         if icon_path.is_file():
@@ -318,11 +324,11 @@ class DepthTriciaApp(ctk.CTk):
         ).grid(row=1, column=0, sticky="w", padx=24, pady=(0, 16))
         language_values = ["Deutsch", "English"]
         current = "English" if self.translator.locale == "en" else "Deutsch"
-        self.language_menu = ctk.CTkOptionMenu(
+        self.language_menu = ui_widgets.CTkOptionMenu(
             header,
             values=language_values,
             command=self._on_language_changed,
-            width=120,
+            width=96,
             fg_color=LANGUAGE_BG,
             button_color=LANGUAGE_BUTTON_BG,
             button_hover_color=LANGUAGE_HOVER,
@@ -342,7 +348,7 @@ class DepthTriciaApp(ctk.CTk):
                      dropdown_fg_color=LANGUAGE_DROPDOWN_BG,
                      dropdown_hover_color=LANGUAGE_DROPDOWN_HOVER, dropdown_text_color=TEXT)
         ctk.CTkLabel(controls, text=self.tr("label.preset"), anchor="w").grid(row=0, column=0, sticky="w")
-        self.preset_menu = ctk.CTkOptionMenu(controls, values=[""], width=220,
+        self.preset_menu = ui_widgets.CTkOptionMenu(controls, values=[""], width=220,
             dynamic_resizing=False, command=self._choose_preset, **style)
         self.preset_menu.grid(row=1, column=0, padx=(0, 18), sticky="w")
         self.preset_info = ctk.CTkLabel(controls, text="", width=390,
@@ -412,6 +418,8 @@ class DepthTriciaApp(ctk.CTk):
         self.main_area = main
         self.main_window = self.main_canvas.create_window(0, 0, window=main, anchor="nw")
         self.main_canvas.bind("<Configure>", self._resize_main)
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.bind(sequence, self._scroll_main, add="+")
         main.bind("<Configure>", self._resize_main)
         main.grid_columnconfigure((0, 1, 2), weight=1)
         main.grid_rowconfigure(0, weight=1)
@@ -426,6 +434,16 @@ class DepthTriciaApp(ctk.CTk):
         self._build_input_output_card(left)
         self._build_stereo_card(center)
         self._build_options_card(right)
+
+    def _scroll_main(self, event):
+        if not self.main_scrollbar.winfo_ismapped():
+            return
+        if not str(event.widget).startswith(str(self.main_canvas) + ".") and event.widget != self.main_canvas:
+            return
+        if event.num == 4 or event.delta > 0:
+            self.main_canvas.yview_scroll(-1, "units")
+        elif event.num == 5 or event.delta < 0:
+            self.main_canvas.yview_scroll(1, "units")
 
     def _resize_main(self, event=None):
         height = max(self.main_canvas.winfo_height(), self.main_area.winfo_reqheight())
@@ -466,7 +484,7 @@ class DepthTriciaApp(ctk.CTk):
         frame.grid_columnconfigure(0, weight=1)
         entry = ctk.CTkEntry(frame, textvariable=variable)
         entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
-        button = ctk.CTkButton(
+        button = ui_widgets.CTkButton(
             frame, text=self.tr("button.choose"), width=110, command=command
         )
         button.grid(row=0, column=1, sticky="e")
@@ -490,7 +508,7 @@ class DepthTriciaApp(ctk.CTk):
         )
         self._separator(parent, 5, pady=(8, 4))
         self._section_title(parent, "section.output", 6)
-        self.input_subfolder_check = ctk.CTkCheckBox(
+        self.input_subfolder_check = ui_widgets.CTkCheckBox(
             parent, text=self.tr("option.input_subfolder"),
             variable=self.use_input_subfolder, command=self._on_output_mode_changed,
         )
@@ -506,39 +524,39 @@ class DepthTriciaApp(ctk.CTk):
         output_row.grid_columnconfigure(0, weight=1)
         self.output_entry = ctk.CTkEntry(output_row, textvariable=self.output_folder)
         self.output_entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
-        self.output_button = ctk.CTkButton(
+        self.output_button = ui_widgets.CTkButton(
             output_row, text=self.tr("button.choose"), width=110,
             command=self.choose_output_folder,
         )
         self.output_button.grid(row=0, column=1, sticky="e")
-        self.gray_anaglyph_check = ctk.CTkCheckBox(
+        self.gray_anaglyph_check = ui_widgets.CTkCheckBox(
             parent, text=self.tr("option.gray_anaglyph"), variable=self.gray_anaglyph, command=self._save_paths
         )
         self.gray_anaglyph_check.grid(row=11, column=0, sticky="w", padx=20, pady=(0, 8))
-        self.save_cross_check = ctk.CTkCheckBox(
+        self.save_cross_check = ui_widgets.CTkCheckBox(
             parent, text=self.tr("option.save_cross"), variable=self.save_cross,
             command=self._save_paths,
         )
         self.save_cross_check.grid(row=12, column=0, sticky="w", padx=20, pady=(0, 8))
-        self.save_depth_map_check = ctk.CTkCheckBox(
+        self.save_depth_map_check = ui_widgets.CTkCheckBox(
             parent, text=self.tr("option.save_depth_map"), variable=self.save_depth_map,
             command=self._save_paths,
         )
         self.save_depth_map_check.grid(row=13, column=0, sticky="w", padx=20, pady=(0, 8))
-        self.original_size_check = ctk.CTkCheckBox(
+        self.original_size_check = ui_widgets.CTkCheckBox(
             parent, text=self.tr("option.original_size"), variable=self.original_size,
             command=self._save_paths,
         )
         self.original_size_check.grid(row=10, column=0, sticky="w", padx=20, pady=(0, 8))
         self._separator(parent, 14, pady=(8, 4))
         self._section_title(parent, "section.options", 15).grid_configure(pady=(8, 8))
-        self.use_depth_cache_check = ctk.CTkCheckBox(
+        self.use_depth_cache_check = ui_widgets.CTkCheckBox(
             parent, text=self.tr("option.reuse_depth"), variable=self.use_depth_cache
         )
         self.use_depth_cache_check.grid(
             row=16, column=0, sticky="w", padx=20, pady=(0, 8)
         )
-        self.append_settings_check = ctk.CTkCheckBox(
+        self.append_settings_check = ui_widgets.CTkCheckBox(
             parent, text=self.tr("option.append_settings"),
             variable=self.append_settings_to_filename,
         )
@@ -583,7 +601,7 @@ class DepthTriciaApp(ctk.CTk):
         )
         self.window_backshift_slider.grid(row=11, column=0, sticky="ew", padx=20, pady=(0, 10))
         self.backshift_hint = self._hint(parent, "hint.window_back", 12, pady=(0, 18))
-        self.defaults_button = ctk.CTkButton(
+        self.defaults_button = ui_widgets.CTkButton(
             parent, text=self.tr("button.defaults"), command=self.reset_defaults
         )
         self.defaults_button.grid(
@@ -593,7 +611,7 @@ class DepthTriciaApp(ctk.CTk):
     def _build_options_card(self, parent) -> None:
         self._section_title(parent, "section.floating_window", 0)
         self._hint(parent, "hint.floating_window", 1, pady=(0, 12))
-        self.float_symmetry_check = ctk.CTkCheckBox(
+        self.float_symmetry_check = ui_widgets.CTkCheckBox(
             parent, text=self.tr("option.symmetric"),
             variable=self.float_lr_symmetric, command=self._on_float_symmetry_changed,
         )
@@ -628,8 +646,8 @@ class DepthTriciaApp(ctk.CTk):
         self.float_bottom_slider.grid(row=10, column=0, sticky="ew", padx=20, pady=(0, 12))
         self._separator(parent, 11, pady=(10, 4))
         self._section_title(parent, "section.maintenance", 12)
-        self.clear_temp_button = ctk.CTkButton(
-            parent, text=self.tr("button.clear_temp"), command=self.clear_temp_files
+        self.clear_temp_button = ui_widgets.CTkButton(
+            role="danger", master=parent, text=self.tr("button.clear_temp"), command=self.clear_temp_files
         )
         self.clear_temp_button.grid(row=13, column=0, sticky="ew", padx=20, pady=(0, 8))
         self._hint(parent, "hint.clear_temp", 14, pady=(0, 20))
@@ -652,13 +670,13 @@ class DepthTriciaApp(ctk.CTk):
         self.progress.set(0)
         buttons = ctk.CTkFrame(footer, fg_color="transparent")
         buttons.grid(row=0, column=1, rowspan=2, sticky="e", padx=24, pady=14)
-        self.start_button = ctk.CTkButton(
-            buttons, text=self.tr("button.start"), width=130, height=42,
+        self.start_button = ui_widgets.CTkButton(
+            role="start", master=buttons, text=self.tr("button.start"), width=130, height=42,
             font=ctk.CTkFont(family=FONT_FAMILY, size=15, weight="bold"), command=self.start_processing,
         )
         self.start_button.grid(row=0, column=0, padx=(0, 10))
-        self.cancel_button = ctk.CTkButton(
-            buttons, text=self.tr("button.cancel"), width=130, height=42,
+        self.cancel_button = ui_widgets.CTkButton(
+            role="danger", master=buttons, text=self.tr("button.cancel"), width=130, height=42,
             command=self.cancel_processing, state="disabled",
         )
         self.cancel_button.grid(row=0, column=1)
