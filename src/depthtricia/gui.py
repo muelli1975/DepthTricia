@@ -98,6 +98,7 @@ class DepthTriciaApp(ctk.CTk):
         height = min(880, int((self.winfo_screenheight() - 90) / scale))
         self.geometry(f"{width}x{height}")
         self.minsize(min(1100, width), min(700, height))
+        ui.fit_window(self, 1280, 880, (1100, 700), scale=scale)
         self.configure(fg_color=BG_MAIN)
         icon_path = self.app_dir / "assets" / "depthtricia.ico"
         if icon_path.is_file():
