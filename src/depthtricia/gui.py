@@ -74,7 +74,7 @@ def _bind_entry_focus(root):
 class DepthTriciaApp(ctk.CTk):
     def __init__(self, app_dir: Path, *, settings_path: Path | None = None) -> None:
         super().__init__()
-        ui.install(self)
+        ui.install(self, ctk_theme=ctk.ThemeManager.theme)
         _bind_entry_focus(self)
         self.withdraw()
         self.attributes("-alpha", 0.0)
