@@ -61,7 +61,7 @@ class PresetDialog(ctk.CTkToplevel):
         ui_widgets.CTkOptionMenu(self, variable=self.device, values=list(self.device_names.values()),
             dynamic_resizing=False, **style).grid(row=2, column=1, padx=18, pady=8, sticky="ew")
         self.label(3, "preset.resolution")
-        self.res_menu = ctk.CTkComboBox(self, variable=self.resolution,
+        self.res_menu = ui_widgets.CTkComboBox(self, variable=self.resolution,
             border_color=BORDER, **style)
         self.res_menu.grid(row=3, column=1, padx=18, pady=8, sticky="ew")
         self.refresh_resolution()
