@@ -1,0 +1,16 @@
+{
+  "app": "DepthTricia",
+  "run": 52816669121,
+  "exe_sha256": "9b21ffaa67c37912d73486113599a23cffdb1d9b4d4a03a5fc7c4a05b818273d",
+  "archive_sha256": "2782b4efdd122f8d79b69ecf87c49dd9e16a5d5c0b4ee2fc67aeb2aadeea19de",
+  "seconds": [
+    1.172,
+    0.672,
+    0.781,
+    0.641,
+    0.719,
+    0.718
+  ],
+  "mode": "probe",
+  "workflow_commit": "15d958f0278411c70f177e196bf5ebb3fb2358c7"
+}
