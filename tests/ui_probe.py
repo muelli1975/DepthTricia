@@ -153,6 +153,11 @@ def _ui04_probe(root):
                 text = item.get() if isinstance(item, ttk.Combobox) else str(item.cget('text'))
                 items.append([text, x-left, y-top, w, h, item.winfo_reqwidth()])
             headings[key] = [width, items]
+            preset = next(it for it in items if it[0] == 'Preset')
+            info = next(it for it in items if 'Edge Fix' in it[0])
+            below = info[2] >= preset[2] + preset[4]
+            if below != (key == 'minimum') or info[3] < info[5] - 1:
+                data['problems'].append(['preset layout', key, preset, info])
             for label in (('DepthTricia',), ('2D-Fotos zu Stereo-3D mit Tiefenkarten', '2D photos to stereo 3D using depth maps')):
                 matches = [it for it in items if it[0] in label]
                 if not matches or any(it[1] < 0 or it[1]+it[3] > width or it[3] < it[5]-1 for it in matches):

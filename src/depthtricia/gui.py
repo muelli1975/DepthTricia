@@ -374,10 +374,14 @@ class DepthTriciaApp(ctk.CTk):
                 face = label._label.cget("font")
                 return max(int(self.tk.call("font", "measure", face, text)) for text in texts)
 
-            padding = round((24 + 12 + 24 + 10 + 18 + 48 + 6) * self._get_widget_scaling())
+            scale = header._get_widget_scaling()
+            info_width = round(widest(self.preset_info, profiles) / scale) + 2
+            if self.preset_info.cget("width") != info_width:
+                self.preset_info.configure(width=info_width)
+            padding = round((24 + 12 + 24 + 10 + 18 + 48 + 6) * scale)
             required = (title.winfo_reqwidth() + widest(subtitle, descriptions)
                         + caption.winfo_reqwidth() + self.preset_menu.winfo_reqwidth()
-                        + widest(self.preset_info, profiles)
+                        + round(info_width * scale)
                         + self.language_menu.winfo_reqwidth() + padding)
             narrow = event.width < required
             if narrow == compact:
