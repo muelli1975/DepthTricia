@@ -315,14 +315,16 @@ class DepthTriciaApp(ctk.CTk):
         header = ctk.CTkFrame(self, corner_radius=0, fg_color=BG_SOFT)
         header.grid(row=0, column=0, sticky="ew")
         header.grid_columnconfigure(1, weight=1)
-        ctk.CTkLabel(
+        title = ctk.CTkLabel(
             header, text=APP_NAME, font=ctk.CTkFont(family=FONT_FAMILY, size=26, weight="bold"),
             text_color=GOLD_LIGHT,
-        ).grid(row=0, column=0, sticky="w", padx=24, pady=(18, 2))
-        ctk.CTkLabel(
+        )
+        title.grid(row=0, column=0, sticky="w", padx=(24, 12), pady=16)
+        subtitle = ctk.CTkLabel(
             header, text=self.tr("app.subtitle"), font=ctk.CTkFont(family=FONT_FAMILY, size=14),
             text_color=TEXT_MUTED,
-        ).grid(row=1, column=0, sticky="w", padx=24, pady=(0, 16))
+        )
+        subtitle.grid(row=0, column=1, sticky="w", pady=(8, 0))
         language_values = ["Deutsch", "English"]
         current = "English" if self.translator.locale == "en" else "Deutsch"
         self.language_menu = ui_widgets.CTkOptionMenu(
@@ -341,21 +343,52 @@ class DepthTriciaApp(ctk.CTk):
             corner_radius=RADIUS_CONTROL,
         )
         self.language_menu.set(current)
-        self.language_menu.grid(row=0, column=2, rowspan=2, padx=24, pady=18)
+        self.language_menu.grid(row=0, column=3, padx=24, pady=16)
         controls = ctk.CTkFrame(header, fg_color="transparent")
-        controls.grid(row=0, column=1, rowspan=2, padx=(20, 0), pady=16, sticky="w")
+        controls.grid(row=0, column=2, padx=(24, 0), pady=12, sticky="e")
         style = dict(fg_color=LANGUAGE_BG, button_color=LANGUAGE_BUTTON_BG,
                      button_hover_color=LANGUAGE_HOVER, text_color=TEXT, text_color_disabled=TEXT_DISABLED,
                      dropdown_fg_color=LANGUAGE_DROPDOWN_BG,
                      dropdown_hover_color=LANGUAGE_DROPDOWN_HOVER, dropdown_text_color=TEXT)
-        ctk.CTkLabel(controls, text=self.tr("label.preset"), anchor="w").grid(row=0, column=0, sticky="w")
+        caption = ctk.CTkLabel(controls, text=self.tr("label.preset"), anchor="w")
+        caption.grid(row=0, column=0, padx=(0, 10), sticky="w")
         self.preset_menu = ui_widgets.CTkOptionMenu(controls, values=[""], width=220,
             dynamic_resizing=False, command=self._choose_preset, **style)
-        self.preset_menu.grid(row=1, column=0, padx=(0, 18), sticky="w")
-        self.preset_info = ctk.CTkLabel(controls, text="", width=390,
+        self.preset_menu.grid(row=0, column=1, sticky="w")
+        self.preset_info = ctk.CTkLabel(controls, text="", width=0,
             anchor="w", justify="left", text_color=TEXT_MUTED)
-        self.preset_info.grid(row=1, column=1, sticky="w")
+        self.preset_info.grid(row=0, column=2, padx=(18, 0), sticky="w")
         self._refresh_preset_menu()
+
+        # Reserve the longest translations and profile before switching rows.
+        # Resolutions have at most four digits, both edge values a single digit.
+        languages = [Translator(code) for code in ("de", "en")]
+        descriptions = [lang.tr("app.subtitle") for lang in languages]
+        profiles = [f"DA3 Mono Large · 4096 px · {lang.tr('device.auto')} · Edge Fix 8/8"
+                    for lang in languages]
+        compact = False
+
+        def fit_preset(event):
+            nonlocal compact
+            def widest(label, texts):
+                face = label._label.cget("font")
+                return max(int(self.tk.call("font", "measure", face, text)) for text in texts)
+
+            padding = round((24 + 12 + 24 + 10 + 18 + 48 + 6) * self._get_widget_scaling())
+            required = (title.winfo_reqwidth() + widest(subtitle, descriptions)
+                        + caption.winfo_reqwidth() + self.preset_menu.winfo_reqwidth()
+                        + widest(self.preset_info, profiles)
+                        + self.language_menu.winfo_reqwidth() + padding)
+            narrow = event.width < required
+            if narrow == compact:
+                return
+            compact = narrow
+            if compact:
+                self.preset_info.grid(row=1, column=0, columnspan=2, sticky="w", padx=0)
+            else:
+                self.preset_info.grid(row=0, column=2, columnspan=1, sticky="w", padx=(18, 0))
+
+        header.bind("<Configure>", fit_preset, add="+")
 
     def current_profile(self):
         return InferencePreset(self.model_id, self.device_id, self.depth_preset.resolution,
