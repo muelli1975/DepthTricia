@@ -49,7 +49,7 @@ class StandardTests(unittest.TestCase):
                          (60, -799))
 
     def test_pinned_adapters(self):
-        for name, digest in {'ui_standard.py': 'f1afbe4580e6f46d74813712f005b1e5fd310147154a63df48787456c9de79a1', 'ui_ctk.py': '07c7afe023e0b40ecb0c5e8c2f2463bd23e5be1f90807238c9ce8cb74525adcb'}.items():
+        for name, digest in {'ui_standard.py': 'f8fd3f5bf7aa8645f77926b7efec5e078bb89621267cd02da2ea3486e9ff1165', 'ui_ctk.py': '07c7afe023e0b40ecb0c5e8c2f2463bd23e5be1f90807238c9ce8cb74525adcb'}.items():
             data = (ADAPTER / name).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(sha256(data).hexdigest(), digest, name)
 
@@ -356,6 +356,16 @@ class StandardTests(unittest.TestCase):
         first._canvas.event_generate("<Leave>")
         root.update()
         size = first.winfo_geometry()
+        choice = controls.CTkOptionMenu(root, values=["Deutsch", "English"])
+        choice.pack()
+        following = controls.CTkButton(root, text="Next")
+        following.pack()
+        root.update()
+        self.assertIs(choice.tk_focusNext(), following)
+        self.assertIs(following.tk_focusPrev(), choice)
+        self.assertEqual(check.cget("corner_radius"), 2)
+        self.assertEqual(check.cget("checkbox_width"), 24)
+        self.assertEqual(check.cget("checkbox_height"), 24)
         self.assertIs(first.tk_focusNext(), check)
         self.assertIs(check.tk_focusPrev(), first)
         self.assertTrue(first._canvas.itemcget("standard04", "dash"))
