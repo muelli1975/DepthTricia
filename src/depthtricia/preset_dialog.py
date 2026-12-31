@@ -1,3 +1,4 @@
+from . import ui_standard as ui
 from . import ui_ctk as ui_widgets
 from .dialog_buttons import DialogButton
 from dataclasses import asdict
@@ -55,26 +56,26 @@ class PresetDialog(ctk.CTkToplevel):
         self.label(1, "label.depth_model")
         self.model_menu = ui_widgets.CTkOptionMenu(self, variable=self.model,
             values=list(DEPTH_MODELS.values()), command=self.choose_model, dynamic_resizing=False, **style)
-        self.model_menu.grid(row=1, column=1, padx=18, pady=8, sticky="ew")
+        self.model_menu.grid(row=1, column=1, padx=ui.INSET, pady=ui.GAP_CONTROL, sticky="ew")
         self.label(2, "label.device")
         ui_widgets.CTkOptionMenu(self, variable=self.device, values=list(self.device_names.values()),
-            dynamic_resizing=False, **style).grid(row=2, column=1, padx=18, pady=8, sticky="ew")
+            dynamic_resizing=False, **style).grid(row=2, column=1, padx=ui.INSET, pady=ui.GAP_CONTROL, sticky="ew")
         self.label(3, "preset.resolution")
         self.res_menu = ui_widgets.CTkComboBox(self, variable=self.resolution,
             border_color=BORDER, corner_radius=RADIUS_CONTROL, **style)
-        self.res_menu.grid(row=3, column=1, padx=18, pady=8, sticky="ew")
+        self.res_menu.grid(row=3, column=1, padx=ui.INSET, pady=ui.GAP_CONTROL, sticky="ew")
         self.refresh_resolution()
         self.row(4, "preset.edge_x", self.edge_x)
         self.row(5, "preset.edge_y", self.edge_y)
         buttons = ctk.CTkFrame(self, fg_color="transparent")
-        buttons.grid(row=6, column=0, columnspan=2, padx=18, pady=18, sticky="ew")
+        buttons.grid(row=6, column=0, columnspan=2, padx=ui.INSET, pady=ui.INSET, sticky="ew")
         configure_dialog_styles(self)
         buttons.grid_columnconfigure(1, weight=1)
         for column, key, command in ((0, "preset.delete", self.delete),
                                      (2, "preset.cancel", self.destroy),
                                      (3, "preset.save", self.save)):
             button = DialogButton(buttons, text=app.tr(key), command=command)
-            button.grid(row=0, column=column, padx=(0 if column == 0 else 8, 0))
+            button.grid(row=0, column=column, padx=(0 if column == 0 else ui.GAP_CONTROL, 0))
             if key == "preset.delete" and not self.editing_name:
                 button.state(["disabled"])
         self.bind("<Escape>", lambda event: self.destroy())
@@ -84,13 +85,13 @@ class PresetDialog(ctk.CTkToplevel):
         self.name_entry.focus_set()
 
     def label(self, row, key):
-        ctk.CTkLabel(self, text=self.app.tr(key)).grid(row=row, column=0, padx=18, pady=8, sticky="w")
+        ctk.CTkLabel(self, text=self.app.tr(key)).grid(row=row, column=0, padx=ui.INSET, pady=ui.GAP_CONTROL, sticky="w")
 
     def row(self, row, key, variable):
         self.label(row, key)
         entry = ctk.CTkEntry(self, textvariable=variable, fg_color=INPUT_BG,
                              border_color=BORDER, corner_radius=RADIUS_CONTROL)
-        entry.grid(row=row, column=1, padx=18, pady=8, sticky="ew")
+        entry.grid(row=row, column=1, padx=ui.INSET, pady=ui.GAP_CONTROL, sticky="ew")
         return entry
 
     def resolution_value(self):

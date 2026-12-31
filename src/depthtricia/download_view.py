@@ -1,4 +1,5 @@
 """Bilingual download consent and selection summary for portable applications."""
+from . import ui_standard as ui
 from .dialog_buttons import DialogButton
 import sys
 import tkinter as tk
@@ -58,7 +59,7 @@ class DownloadList(tk.Frame):
         self.bold.configure(weight='bold')
         line = self.face.metrics('linespace')
         self.column = column = tk.Frame(self, background='#202020')
-        column.pack(fill='x', padx=8, pady=(4, 2))
+        column.pack(fill='x', padx=ui.GAP_CONTROL, pady=(ui.GAP_LABEL, ui.GAP_LABEL))
         left = ('Ausstehende Downloads' if german else 'Pending downloads') if preload else (
             'Komponente' if german else 'Component')
         tk.Label(column, text=left, font=self.bold, background='#202020',
@@ -79,7 +80,7 @@ class DownloadList(tk.Frame):
         self.canvas.bind('<MouseWheel>', lambda e: self.scroll(-3 if e.delta > 0 else 3))
         self.total = tk.Label(self, anchor='e', justify='right', font=self.bold,
                               bg='#202020', fg='#f2f2f2', padx=0, borderwidth=0)
-        self.total.pack(fill='x', padx=8, pady=(3, 5))
+        self.total.pack(fill='x', padx=ui.GAP_CONTROL, pady=(ui.GAP_LABEL, ui.GAP_LABEL))
         self.update_rows([])
 
     def scroll(self, units):
@@ -120,8 +121,8 @@ class DownloadList(tk.Frame):
         else:
             self.bar.place_forget()
             canvas.yview_moveto(0)
-        self.column.pack_configure(padx=(8, 8 + gutter))
-        self.total.pack_configure(padx=(8, 8 + gutter))
+        self.column.pack_configure(padx=(ui.GAP_CONTROL, 8 + gutter))
+        self.total.pack_configure(padx=(ui.GAP_CONTROL, 8 + gutter))
         self.total.configure(wraplength=max(1, width - gutter - 16))
         canvas.configure(scrollregion=(0, 0, width, max(end, height)))
 
@@ -202,24 +203,24 @@ class DownloadDialog(simpledialog.Dialog):
                 'Die vorhandenen Dateien müssen für diesen Auftrag eingerichtet werden.' if self.german else
                 'The existing files must be set up for this job.')
         tk.Label(master, text=text, wraplength=480, justify='left', anchor='w',
-                 bg='#202020', fg='#f2f2f2').pack(fill='x', padx=8, pady=6)
+                 bg='#202020', fg='#f2f2f2').pack(fill='x', padx=ui.GAP_CONTROL, pady=ui.HALF_CONTROL)
         if self.rows:
             listing = DownloadList(master, self.language, height=max(3, min(7, len(self.rows))), preload=False)
-            listing.pack(fill='both', expand=True, padx=8)
+            listing.pack(fill='both', expand=True, padx=ui.GAP_CONTROL)
             listing.update_rows(self.rows)
         if self.note:
             tk.Label(master, text=self.note, wraplength=480, justify='left', bg='#202020',
-                     fg='#b8b8b8').pack(anchor='w', padx=8, pady=5)
+                     fg='#b8b8b8').pack(anchor='w', padx=ui.GAP_CONTROL, pady=ui.HALF_CONTROL)
 
     def buttonbox(self):
         actions = tk.Frame(self, bg='#202020')
-        actions.pack(fill='x', padx=12, pady=8)
+        actions.pack(fill='x', padx=ui.INSET, pady=ui.GAP_CONTROL)
         text = ('Herunterladen und starten' if self.german else 'Download and start') if self.rows else (
                 'Einrichten und starten' if self.german else 'Set up and start')
         cancel = DialogButton(actions, text='Abbrechen' if self.german else 'Cancel', command=self.cancel)
         accept = DialogButton(actions, text=text, command=self.ok)
         accept.pack(side='right')
-        cancel.pack(side='right', padx=6)
+        cancel.pack(side='right', padx=ui.HALF_CONTROL)
         self.initial_focus = cancel
         self.bind('<Escape>', self.cancel)
 
