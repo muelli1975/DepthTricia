@@ -31,16 +31,13 @@ from .theme import (
     BG_MAIN, BG_SOFT, PANEL, BORDER,
     TEXT, TEXT_MUTED, TEXT_DISABLED,
     GOLD, GOLD_LIGHT,
-    INPUT_BG, BUTTON_BG, BUTTON_HOVER,
+    INPUT_BG,
     SLIDER_TRACK, SLIDER_PROGRESS, SLIDER_BUTTON, SLIDER_BUTTON_HOVER,
     SLIDER_DISABLED_PROGRESS, SLIDER_DISABLED_BUTTON, CHECKBOX_DISABLED,
     PROGRESS_TRACK,
-    START_BG, START_HOVER_BG, START_TEXT, START_HOVER_TEXT,
-    START_BORDER, START_HOVER_BORDER,
-    START_DISABLED_BG, START_DISABLED_TEXT, START_DISABLED_BORDER,
     LANGUAGE_BG, LANGUAGE_BUTTON_BG, LANGUAGE_HOVER,
     LANGUAGE_DROPDOWN_BG, LANGUAGE_DROPDOWN_HOVER,
-    DANGER, DANGER_HOVER, FONT_FAMILY, RADIUS_CONTROL, RADIUS_PANEL, BORDER_WIDTH,
+    FONT_FAMILY, RADIUS_CONTROL, RADIUS_PANEL, BORDER_WIDTH,
 )
 
 APP_NAME = "DepthTricia"
@@ -57,6 +54,7 @@ def _bind_entry_focus(root):
             return
         if field.cget('state') == 'disabled' or hasattr(field, '_focus_edge'):
             return
+        ui_widgets.reveal(field)
         field._focus_edge = (field.cget('border_color'), field.cget('border_width'))
         field.configure(border_color='#c6a95e', border_width=1)
 
@@ -163,17 +161,7 @@ class DepthTriciaApp(ctk.CTk):
         def walk(widget):
             try:
                 name = widget.__class__.__name__
-                if name == "CTkButton":
-                    widget.configure(
-                        fg_color=BUTTON_BG,
-                        hover_color=BUTTON_HOVER,
-                        text_color=TEXT,
-                        text_color_disabled=TEXT_DISABLED,
-                        border_width=BORDER_WIDTH,
-                        border_color=BORDER,
-                        corner_radius=RADIUS_CONTROL,
-                    )
-                elif name == "CTkCheckBox":
+                if name == "CTkCheckBox":
                     widget.configure(
                         fg_color=GOLD,
                         hover_color=GOLD_LIGHT,
@@ -212,32 +200,6 @@ class DepthTriciaApp(ctk.CTk):
         if len(self.error_log_lines) > warning_count_before:
             self._write_error_log()
 
-        # Eindeutige Aktionshierarchie nach dem allgemeinen Styling.
-        self.start_button.configure(
-            fg_color=START_BG,
-            hover_color=START_HOVER_BG,
-            text_color=START_TEXT,
-            text_color_disabled=TEXT_DISABLED,
-            border_width=BORDER_WIDTH,
-            border_color=START_BORDER,
-        )
-        self.start_button.bind("<Enter>", self._on_start_button_enter, add="+")
-        self.start_button.bind("<Leave>", self._on_start_button_leave, add="+")
-        self.cancel_button.configure(
-            fg_color=BUTTON_BG,
-            hover_color=BUTTON_HOVER,
-            text_color=TEXT,
-            border_width=BORDER_WIDTH,
-            border_color=BORDER,
-        )
-        self.clear_temp_button.configure(
-            fg_color=BUTTON_BG,
-            hover_color=DANGER_HOVER,
-            text_color=TEXT,
-            border_width=BORDER_WIDTH,
-            border_color=DANGER,
-        )
-
     def _set_slider_enabled(self, slider, enabled: bool) -> None:
         slider.configure(
             state="normal" if enabled else "disabled",
@@ -254,14 +216,6 @@ class DepthTriciaApp(ctk.CTk):
             state="normal" if enabled else "disabled",
             fg_color=GOLD if enabled else CHECKBOX_DISABLED,
             hover_color=GOLD_LIGHT if enabled else CHECKBOX_DISABLED,
-        )
-
-    def _set_start_button_disabled(self) -> None:
-        self.start_button.configure(
-            fg_color=START_DISABLED_BG,
-            hover_color=START_DISABLED_BG,
-            text_color=START_DISABLED_TEXT,
-            border_color=START_DISABLED_BORDER,
         )
 
     def _set_processing_controls(self, running: bool) -> None:
@@ -300,11 +254,9 @@ class DepthTriciaApp(ctk.CTk):
 
         if running:
             self.start_button.configure(state="disabled")
-            self._set_start_button_disabled()
             self.cancel_button.configure(state="normal")
         else:
             self.start_button.configure(state="normal")
-            self._set_start_button_normal()
             self.cancel_button.configure(state="disabled")
 
         self._update_output_state()
@@ -718,32 +670,6 @@ class DepthTriciaApp(ctk.CTk):
             command=self.cancel_processing, state="disabled",
         )
         self.cancel_button.grid(row=0, column=1)
-
-    def _set_start_button_normal(self) -> None:
-        self.start_button.configure(
-            fg_color=START_BG,
-            hover_color=START_HOVER_BG,
-            text_color=START_TEXT,
-            border_color=START_BORDER,
-        )
-
-    def _set_start_button_hover(self) -> None:
-        self.start_button.configure(
-            fg_color=START_HOVER_BG,
-            hover_color=START_HOVER_BG,
-            text_color=START_HOVER_TEXT,
-            border_color=START_HOVER_BORDER,
-        )
-
-    def _on_start_button_enter(self, _event=None) -> None:
-        if self.start_button.cget("state") != "disabled":
-            self.after_idle(self._set_start_button_hover)
-
-    def _on_start_button_leave(self, _event=None) -> None:
-        if self.start_button.cget("state") == "disabled":
-            self.after_idle(self._set_start_button_disabled)
-        else:
-            self.after_idle(self._set_start_button_normal)
 
     def _on_language_changed(self, choice: str) -> None:
         if self.is_running:

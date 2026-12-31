@@ -110,13 +110,25 @@ def run(app_dir: Path) -> dict:
             for output_path in (items[0].sbs_path, items[0].anaglyph_path, items[0].cross_path, items[0].depth_png_path):
                 if '_DA2Small_r392_d15_w100_o0_' not in output_path.name:
                     raise RuntimeError('Model or depth resolution missing from settings filename')
-            items[0].depth_png_path.unlink()
+            def pixels(item):
+                result = []
+                for output in (item.depth_png_path, item.sbs_path, item.anaglyph_path, item.cross_path):
+                    with Image.open(output) as image:
+                        result.append((output.name,image.mode,image.size,image.tobytes(),image.getexif().get(315)))
+                return result
+            original = pixels(items[0])
+            assert "inference_skipped" not in stages
+            for generated in (items[0].sbs_path, items[0].anaglyph_path, items[0].cross_path, items[0].depth_png_path):
+                assert generated.is_relative_to(temporary)
+                generated.unlink()
             stages.clear()
             items = controller.run(source, temporary / "output")
             if items[0].status != "ok" or "inference_skipped" not in stages:
                 raise RuntimeError("Packaged depth cache reuse failed")
             if not items[0].depth_png_path.is_file():
                 raise RuntimeError('Cached depth PNG was not exported')
+            if pixels(items[0]) != original:
+                raise RuntimeError('Cached rendering changed pixels, dimensions, filenames or author')
         # Real shipped checkpoints, float ramps, landscape and portrait.
         from dataclasses import replace
         from .stereo_backend import StereoSession
@@ -150,7 +162,7 @@ def run(app_dir: Path) -> dict:
             inference_device="cpu", gui=True, presets=True, preset_model_device=True, gui_layout=gui_report, da3_configuration=True,
             da3_parameters=da3_parameters, depthpro_import=True, depthpro_weights=True, depthpro_native=True, da2_inference=True,
             stereo_inpainting=True, outputs=True, cross_view=True, depth_png=True, original_size=True,
-            model_filename=True, metadata=True, cache=True, offline=True,
+            model_filename=True, metadata=True, cache=True, cache_pixels_equal=True, offline=True,
             window_backshift=True, backshift_checks=backshift_checks)
     finally:
         socket.socket.connect, socket.create_connection = original_connect, original_create

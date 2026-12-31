@@ -58,6 +58,11 @@ jobs:
       env:
         UI05_REUSE: '1'
         UI05_REVIEW: '1'
+    - name: Compare CPU conversion and cached pixels in the extracted ZIP
+      if: always() && hashFiles('ui-package/build.json') != '' && env.BUILD_MODE == 'regular'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python tests/packaged_cpu.py
     - uses: actions/upload-artifact@v4
       with:
         name: DepthTricia-1.1-Windows-UI-Checks-${{ env.BUILD_MODE }}

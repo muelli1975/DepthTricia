@@ -9,7 +9,7 @@ from .app_dialogs import configure_dialog_styles
 
 from .config import InferencePreset, BUILTIN_PRESETS
 from .model_catalog import DEPTH_MODELS, MODEL_STANDARD_RESOLUTIONS
-from .theme import (BG_MAIN, TEXT, TEXT_DISABLED, INPUT_BG, BORDER, BUTTON_BG, BUTTON_HOVER,
+from .theme import (BG_MAIN, TEXT, TEXT_DISABLED, INPUT_BG, BORDER,
                     LANGUAGE_BG, LANGUAGE_BUTTON_BG, LANGUAGE_HOVER,
                     LANGUAGE_DROPDOWN_BG, LANGUAGE_DROPDOWN_HOVER)
 
