@@ -302,7 +302,16 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 assert dialog.settings().resolution == 4096
                 own_name = 'Standard' + ' very long custom preset name' * 4
                 dialog.name.set(own_name)
+                previous_values = list(app.preset_menu.cget("values"))
                 dialog.save()
+                # Opening the editor must keep the current menu alive. A real
+                # addition still needs a fresh, selectable and unique item.
+                entries = app.preset_menu.cget("values")
+                assert len(entries) == len(previous_values) + 1
+                own_label = app.preset_menu.get()
+                assert entries.count(own_label) == 1
+                assert app.preset_choices[own_label] == ("own", own_name)
+                assert len(native_commands()) == len(entries)
                 assert app.active_preset == own_name and app.depth_preset.resolution == 4096
                 assert app.preset_menu.cget('width') == 220
                 app.original_size.set(True)
