@@ -634,12 +634,12 @@ class DepthTriciaApp(ctk.CTk):
         buttons = ctk.CTkFrame(footer, fg_color="transparent")
         buttons.grid(row=0, column=1, rowspan=2, sticky="e", padx=24, pady=14)
         self.start_button = ui_widgets.CTkButton(
-            role="start", master=buttons, text=self.tr("button.start"), width=130, height=42,
+            role="start", master=buttons, text=self.tr("button.start"), width=136, height=42,
             font=ctk.CTkFont(family=FONT_FAMILY, size=15, weight="bold"), command=self.start_processing,
         )
         self.start_button.grid(row=0, column=0, padx=(0, 10))
         self.cancel_button = ui_widgets.CTkButton(
-            role="danger", master=buttons, text=self.tr("button.cancel"), width=130, height=42,
+            role="danger", master=buttons, text=self.tr("button.cancel"), width=136, height=42,
             command=self.cancel_processing, state="disabled",
         )
         self.cancel_button.grid(row=0, column=1)
