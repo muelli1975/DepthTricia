@@ -73,7 +73,11 @@ def check_actions(app, directory, locale):
 
     footer = app.start_button, app.cancel_button
     geometry = [snapshot(w) for w in footer]
-    from .theme import INPUT_BG, BORDER, RADIUS_CONTROL
+    from .theme import INPUT_BG, BORDER, RADIUS_CONTROL, RADIUS_PANEL, PANEL
+    panels = [w for w in app.main_area.winfo_children()
+              if hasattr(w, "_fg_color") and w.cget("fg_color") == PANEL]
+    assert len(panels) == 3, panels
+    assert all(w.cget("corner_radius") == RADIUS_PANEL == 0 for w in panels)
     checks = app.save_depth_map_check, app.save_cross_check, app.original_size_check
     selected = [w.get() for w in checks]
     for running in (False, True, False):
@@ -95,12 +99,13 @@ def check_actions(app, directory, locale):
             if widget.get():
                 assert fills("checkmark") == {"#f2f2f2"}
             assert widget.cget("checkbox_width") == widget.cget("checkbox_height") == 24
+            assert widget.cget("corner_radius") == 2
         for slider in (app.deviation_slider, app.window_position_slider):
             assert slider.cget("fg_color") == "#333333"
             assert slider.cget("progress_color") == ("#333333" if running else "#9c7c38")
         for field in (app.input_file_entry, app.input_folder_entry, app.output_entry):
             assert field.cget("fg_color") == INPUT_BG and field.cget("border_color") == BORDER
-            assert field.cget("corner_radius") == RADIUS_CONTROL
+            assert field.cget("corner_radius") == RADIUS_CONTROL == 0
         for item in (*checks, app.deviation_slider, app.window_position_slider, app.clear_temp_button):
             assert (item.cget("state")=="disabled") == running, (item,running)
         assert app.start_button.role == "start" and app.cancel_button.role == "danger"

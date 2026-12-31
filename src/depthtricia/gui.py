@@ -50,10 +50,7 @@ def _path_entry(parent, variable):
 
 
 def _checkbox(*args, **kwargs):
-    box = ui_widgets.CTkCheckBox(*args, text_color=TEXT, text_color_disabled=TEXT_DISABLED, **kwargs)
-    # Preserve the existing local shape. The adapter handles state and paint.
-    box.configure(corner_radius=4)
-    return box
+    return ui_widgets.CTkCheckBox(*args, text_color=TEXT, text_color_disabled=TEXT_DISABLED, **kwargs)
 
 
 def _bind_entry_focus(root):

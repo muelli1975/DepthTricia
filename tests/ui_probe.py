@@ -77,6 +77,16 @@ def _ui04_probe(root):
         hwnd=user.GetAncestor(root.winfo_id(),2)
         data['dpi']=user.GetDpiForWindow(hwnd)
         data['root']=rect(root)
+        # Record actual widget boxes before focus changes, in physical pixels.
+        data['corners'] = []
+        for item in walk(root):
+            kind = type(item).__name__
+            if kind == 'CTkFrame' and item.cget('fg_color') != '#202020':
+                continue
+            if kind not in ('CTkFrame', 'CTkCheckBox', 'CTkEntry'):
+                continue
+            area = item._canvas if kind == 'CTkCheckBox' else item
+            data['corners'].append([str(item), kind, rect(area), item.cget('corner_radius')])
         style=ttk.Style(root)
         # Record effective fonts, including inner CTk labels, before moving focus.
         data['typography'] = []
