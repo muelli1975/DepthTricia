@@ -211,6 +211,18 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         dialog = app.preset_dialog
                         check_focus(dialog.name_entry._entry)
                         assert dialog.title() == app.tr(action)
+                        fields = [w for w in dialog.winfo_children()
+                                  if isinstance(w, (ctk.CTkEntry, ctk.CTkComboBox, ctk.CTkOptionMenu))]
+                        assert len(fields) == 6
+                        for field in fields:
+                            assert field.cget("corner_radius") == 0
+                            assert field.winfo_ismapped() and field.winfo_width() > 1
+                            before = field.winfo_geometry()
+                            field._canvas.event_generate("<Enter>")
+                            app.update()
+                            field._canvas.event_generate("<Leave>")
+                            app.update()
+                            assert field.winfo_geometry() == before
                         unchanged = app.current_profile(), dict(app.depth_presets)
                         dialog.name_entry.insert(0, "Uncommitted")
                         assert dialog.name.get().startswith("Uncommitted")
@@ -231,10 +243,12 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         dialog.resolution.set(dialog.model_default_label)
                         assert dialog.settings().resolution == 0
                 assert dialog.res_menu.cget('state') == 'disabled'
+                assert dialog.res_menu.cget("corner_radius") == 0
                 dialog.choose_model(DEPTH_MODELS['da3'])
                 entry = dialog.res_menu._entry
                 entry.focus_force()
                 app.update()
+                assert dialog.res_menu.cget("corner_radius") == 0
                 assert app.focus_get() is entry
                 entry.selection_range(0, "end")
                 for key in "1344":

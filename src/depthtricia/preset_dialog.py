@@ -8,7 +8,7 @@ from .app_dialogs import configure_dialog_styles
 
 from .config import InferencePreset, BUILTIN_PRESETS
 from .model_catalog import DEPTH_MODELS, MODEL_STANDARD_RESOLUTIONS
-from .theme import (BG_MAIN, TEXT, TEXT_DISABLED, INPUT_BG, BORDER,
+from .theme import (BG_MAIN, TEXT, TEXT_DISABLED, INPUT_BG, BORDER, RADIUS_CONTROL,
                     LANGUAGE_BG, LANGUAGE_BUTTON_BG, LANGUAGE_HOVER,
                     LANGUAGE_DROPDOWN_BG, LANGUAGE_DROPDOWN_HOVER)
 
@@ -61,7 +61,7 @@ class PresetDialog(ctk.CTkToplevel):
             dynamic_resizing=False, **style).grid(row=2, column=1, padx=18, pady=8, sticky="ew")
         self.label(3, "preset.resolution")
         self.res_menu = ui_widgets.CTkComboBox(self, variable=self.resolution,
-            border_color=BORDER, **style)
+            border_color=BORDER, corner_radius=RADIUS_CONTROL, **style)
         self.res_menu.grid(row=3, column=1, padx=18, pady=8, sticky="ew")
         self.refresh_resolution()
         self.row(4, "preset.edge_x", self.edge_x)
@@ -88,7 +88,8 @@ class PresetDialog(ctk.CTkToplevel):
 
     def row(self, row, key, variable):
         self.label(row, key)
-        entry = ctk.CTkEntry(self, textvariable=variable, fg_color=INPUT_BG, border_color=BORDER)
+        entry = ctk.CTkEntry(self, textvariable=variable, fg_color=INPUT_BG,
+                             border_color=BORDER, corner_radius=RADIUS_CONTROL)
         entry.grid(row=row, column=1, padx=18, pady=8, sticky="ew")
         return entry
 
