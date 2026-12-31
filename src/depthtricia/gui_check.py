@@ -249,8 +249,15 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         if iteration == 0 and app.tk.call("tk", "windowingsystem") == "win32":
                             last = next(field._entry for field in fields
                                         if isinstance(field, ctk.CTkEntry) and field is not dialog.name_entry)
+                            def entry_rectangles():
+                                app.update_idletasks()
+                                return [(w.winfo_geometry(), w._entry.winfo_geometry())
+                                        for w in fields if isinstance(w, ctk.CTkEntry)]
+
+                            before_focus = entry_rectangles()
                             last.focus_set()
                             check_focus(last)
+                            assert entry_rectangles() == before_focus
                             until = time.monotonic() + .14
                             while time.monotonic() < until:
                                 app.update()
@@ -258,6 +265,7 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                                 time.sleep(.005)
                             dialog.name_entry.focus_set()
                             check_focus(dialog.name_entry._entry)
+                            assert entry_rectangles() == before_focus
                         unchanged = app.current_profile(), dict(app.depth_presets)
                         dialog.name_entry.insert(0, "Uncommitted")
                         assert dialog.name.get().startswith("Uncommitted")
