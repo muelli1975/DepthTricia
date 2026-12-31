@@ -57,6 +57,84 @@ def check_opening(window, icon_path):
     assert [pixels(window, i) for i in (0, 1)] == first_icons, 'Icon changed after opening'
 
 
+def check_actions(app, directory, locale):
+    from .download_view import DownloadDialog, confirm
+    import tkinter as tk
+
+    def snapshot(w):
+        return w.winfo_rootx(), w.winfo_rooty(), w.winfo_width(), w.winfo_height()
+
+    def surface(w, expected):
+        canvas = w._canvas
+        actual = (canvas.itemcget("inner_parts", "fill"),
+                  canvas.itemcget("standard04", "outline"), w._text_label.cget("fg"))
+        assert actual == expected, (actual, expected)
+        assert len(canvas.find_withtag("standard04")) == 1
+
+    footer = app.start_button, app.cancel_button
+    geometry = [snapshot(w) for w in footer]
+    checks = app.save_depth_map_check, app.save_cross_check, app.original_size_check
+    selected = [w.get() for w in checks]
+    for running in (False, True, False):
+        app._set_processing_controls(running)
+        app.update()
+        for w in (*footer, app.clear_temp_button):
+            w._canvas.event_generate("<Leave>")
+        app.update()
+        assert [snapshot(w) for w in footer] == geometry
+        assert [w.get() for w in checks] == selected
+        for item in (*checks, app.deviation_slider, app.window_position_slider, app.clear_temp_button):
+            assert (item.cget("state")=="disabled") == running, (item,running)
+        assert app.start_button.role == "start" and app.cancel_button.role == "danger"
+        assert app.clear_temp_button.role == "danger"
+        dark = ("#181818","#333333","#727272")
+        red = ("#181818","#7f3939","#f2f2f2")
+        surface(app.start_button, dark if running else ("#181818","#9c7c38","#c6a95e"))
+        surface(app.cancel_button, red if running else dark)
+        surface(app.clear_temp_button, dark if running else red)
+        app.start_button._canvas.event_generate("<Enter>")
+        app.update()
+        surface(app.start_button, dark if running else ("#c6a95e","#c6a95e","#111111"))
+        app.start_button._canvas.event_generate("<Leave>")
+        app.update()
+        print("CONTROLS",locale, running,geometry,flush=True)
+
+    def escape(dialog_type, result):
+        dialog = next((w for w in app.winfo_children() if isinstance(w,dialog_type)
+                       and w.winfo_viewable()), None)
+        if dialog is None:
+            app.after(50, lambda: escape(dialog_type,result))
+            return
+        result.append(dialog.title())
+        dialog.focus_force()
+        dialog.event_generate("<Escape>",when="tail")
+
+    for rows in ([("DA2",12345), ("DA3",None)], []):
+        titles = []
+        app.after(150, lambda: escape(DownloadDialog,titles))
+        assert not confirm(app, rows, locale)
+        assert len(titles)==1
+    # Only use a temporary project and a private sentinel for cancellation.
+    source = directory/"input"
+    source.mkdir()
+    target = directory/"working directory"
+    scratch = target/"_temp"
+    scratch.mkdir(parents=True)
+    sentinel = scratch/"keep.bin"
+    sentinel.write_bytes(b"keep")
+    app.input_folder.set(str(source))
+    app.use_input_subfolder.set(False)
+    app.output_folder.set(str(target))
+    assert app._get_output_dir()==target
+    titles = []
+    app.after(200, lambda: escape(tk.Toplevel,titles))
+    app.clear_temp_button.invoke()
+    assert len(titles)==1 and sentinel.read_bytes()==b"keep"
+    app.use_input_subfolder.set(True)
+    assert app._get_output_dir()==source/"output"
+    print("CANCELLED",locale, "download, local setup, temporary file deletion",flush=True)
+
+
 def check(app_dir: Path, *, screenshot_dir: Path | None = None):
     import customtkinter as ctk
     from .config import BUILTIN_PRESETS
@@ -70,6 +148,7 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
             app = DepthTriciaApp(app_dir, settings_path=settings)
             try:
                 app.update()
+                check_actions(app, Path(folder), locale)
                 app._set_processing_controls(True)
                 for widget in (app.preset_menu, app.original_size_check, app.save_depth_map_check, app.save_cross_check, app.gray_anaglyph_check):
                     assert widget.cget('state') == 'disabled', 'Processing controls are not locked'
@@ -99,11 +178,26 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         assert dialog.settings().resolution == 0
                 assert dialog.res_menu.cget('state') == 'disabled'
                 dialog.choose_model(DEPTH_MODELS['da3'])
-                dialog.resolution.set('1344')
+                entry = dialog.res_menu._entry
+                entry.focus_force()
+                app.update()
+                assert app.focus_get() is entry
+                entry.selection_range(0, "end")
+                for key in "1344":
+                    entry.event_generate(f"<KeyPress-{key}>")
+                    entry.event_generate(f"<KeyRelease-{key}>")
+                assert dialog.settings().resolution == 1344, dialog.resolution.get()
+                entry.event_generate("<Tab>")
+                app.update()
+                assert app.focus_get() is not entry
+                dialog.edge_x.set("8")
+                dialog.edge_y.set("8")
+                dialog.resolution.set("4096")
+                assert dialog.settings().resolution == 4096
                 own_name = 'Standard' + ' very long custom preset name' * 4
                 dialog.name.set(own_name)
                 dialog.save()
-                assert app.active_preset == own_name and app.depth_preset.resolution == 1344
+                assert app.active_preset == own_name and app.depth_preset.resolution == 4096
                 assert app.preset_menu.cget('width') == 220
                 app.original_size.set(True)
                 app.save_depth_map.set(True)
@@ -125,7 +219,28 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                     assert [app.winfo_width(), app.winfo_height()] == expected, 'Window resize did not settle'
                     assert app.preset_info.winfo_rootx() + app.preset_info.winfo_width() <= app.language_menu.winfo_rootx(), 'Header overlaps language menu'
                     assert '\n' not in app.preset_info.cget('text'), 'Preset settings must stay on one line'
-                    assert app.preset_info.winfo_rooty() == app.preset_menu.winfo_rooty(), 'Preset settings are not level with the menu'
+                    row = int(app.preset_info.grid_info()["row"])
+                    assert row in (0, 1)
+                    if row == 0:
+                        assert app.preset_info.winfo_rooty() == app.preset_menu.winfo_rooty()
+                    else:
+                        assert app.preset_info.winfo_rooty() >= app.preset_menu.winfo_rooty()+app.preset_menu.winfo_height()
+                    label = app.preset_info._label
+                    assert "4096 px" in label.cget("text") and "8/8" in label.cget("text")
+                    assert label.winfo_reqwidth() <= label.winfo_width(), (label.winfo_reqwidth(), label.winfo_width())
+                    assert own_name in app.preset_menu.get()
+                    print("HEADER", locale, scale, geometry, row, label.winfo_width(), flush=True)
+                    if app.main_scrollbar.winfo_ismapped():
+                        y = app.start_button.winfo_rooty()
+                        canvas = app.main_canvas
+                        canvas.yview_moveto(0)
+                        app.update()
+                        canvas.event_generate("<MouseWheel>",delta=-120)
+                        app.update()
+                        assert canvas.yview()[0]>0
+                        assert app.start_button.winfo_rooty()==y
+                        canvas.yview_moveto(0)
+                        app.update()
                     assert app.original_size_check.winfo_rootx() == app.save_depth_map_check.winfo_rootx(), 'Output options must align on the left'
                     assert app.original_size_check.winfo_rooty() + app.original_size_check.winfo_height() < app.save_depth_map_check.winfo_rooty(), 'Output options must be stacked'
                     for widget in (app.preset_menu, app.language_menu, app.original_size_check, app.save_depth_map_check, app.defaults_button, app.clear_temp_button):
