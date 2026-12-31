@@ -82,28 +82,6 @@ class PresetDialog(ctk.CTkToplevel):
         self.update_idletasks()
         self.attributes("-alpha", 1)
         self.name_entry.focus_set()
-        if self.tk.call("tk", "windowingsystem") == "win32":
-            # Windows can deliver the previous activation after Tk's idle
-            # callbacks. Recheck once without delaying the initial keystroke.
-            app.after(60, self._finish_opening)
-
-    def _finish_opening(self):
-        if not self.winfo_exists() or not self.winfo_viewable():
-            return
-        if self.focus_get() is not self.app.preset_menu:
-            return
-        # Never activate the app over a different foreground window. In
-        # particular, leave Tab and mouse selections in the editor alone.
-        import ctypes
-        from ctypes import wintypes
-        user = ctypes.WinDLL("user32")
-        user.GetForegroundWindow.restype = wintypes.HWND
-        user.GetAncestor.restype = wintypes.HWND
-        owner = user.GetAncestor(wintypes.HWND(self.app.winfo_id()), 2)
-        editor = user.GetAncestor(wintypes.HWND(self.winfo_id()), 2)
-        foreground = user.GetForegroundWindow()
-        if foreground and foreground in (owner, editor):
-            self.name_entry._entry.focus_force()
 
     def label(self, row, key):
         ctk.CTkLabel(self, text=self.app.tr(key)).grid(row=row, column=0, padx=18, pady=8, sticky="w")

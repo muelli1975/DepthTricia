@@ -199,19 +199,20 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         app.update()
                         if app.focus_get() is expected:
                             return
-                        if time.monotonic() >= deadline:
-                            if app.tk.call("tk", "windowingsystem") == "win32":
-                                import ctypes as ct
-                                from ctypes import wintypes as wt
-                                user = ct.WinDLL("user32")
-                                user.GetForegroundWindow.restype = wt.HWND
-                                user.GetAncestor.restype = wt.HWND
-                                print("FOCUS TIMEOUT", user.GetForegroundWindow(),
-                                      [(str(w), w.winfo_viewable(), user.GetAncestor(wt.HWND(w.winfo_id()), 2))
-                                       for w in (app, expected.winfo_toplevel())], flush=True)
-                            raise AssertionError((app.focus_get(), expected))
+                        assert expected.winfo_exists(), ("destroyed before focus", expected)
+                        assert time.monotonic() < deadline, (app.focus_get(), expected)
                         time.sleep(.01)
 
+                from .preset_dialog import PresetDialog
+                import traceback
+                def record_escape(event):
+                    print("EDITOR ESCAPE", event.widget, event.serial, event.time, flush=True)
+                def record_destroy(event):
+                    if isinstance(event.widget, PresetDialog):
+                        print("EDITOR DESTROY", event.widget, flush=True)
+                        traceback.print_stack(limit=7)
+                tk.Misc.bind_class(app, "Entry", "<Escape>", record_escape, add="+")
+                tk.Misc.bind_all(app, "<Destroy>", record_destroy, add="+")
                 tk.Misc.focus_set(app.preset_menu)
                 check_focus(app.preset_menu)
                 for action in ("preset.create","preset.edit"):
@@ -219,6 +220,7 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         menu = app.preset_menu
                         tk.Menu.invoke(menu._dropdown_menu, list(menu.cget("values")).index(app.tr(action)))
                         dialog = app.preset_dialog
+                        print("EDITOR OPEN", dialog, dialog.winfo_exists(), flush=True)
                         check_focus(dialog.name_entry._entry)
                         assert dialog.title() == app.tr(action)
                         fields = [w for w in dialog.winfo_children()
