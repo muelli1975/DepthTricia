@@ -199,7 +199,17 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         app.update()
                         if app.focus_get() is expected:
                             return
-                        assert time.monotonic()<deadline, (app.focus_get(),expected)
+                        if time.monotonic() >= deadline:
+                            if app.tk.call("tk", "windowingsystem") == "win32":
+                                import ctypes as ct
+                                from ctypes import wintypes as wt
+                                user = ct.WinDLL("user32")
+                                user.GetForegroundWindow.restype = wt.HWND
+                                user.GetAncestor.restype = wt.HWND
+                                print("FOCUS TIMEOUT", user.GetForegroundWindow(),
+                                      [(str(w), w.winfo_viewable(), user.GetAncestor(wt.HWND(w.winfo_id()), 2))
+                                       for w in (app, expected.winfo_toplevel())], flush=True)
+                            raise AssertionError((app.focus_get(), expected))
                         time.sleep(.01)
 
                 tk.Misc.focus_set(app.preset_menu)
@@ -230,8 +240,11 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                                         if isinstance(field, ctk.CTkEntry) and field is not dialog.name_entry)
                             last.focus_set()
                             check_focus(last)
-                            dialog._finish_opening()
-                            check_focus(last)
+                            until = time.monotonic() + .14
+                            while time.monotonic() < until:
+                                app.update()
+                                assert app.focus_get() is last
+                                time.sleep(.005)
                             dialog.name_entry.focus_set()
                             check_focus(dialog.name_entry._entry)
                         unchanged = app.current_profile(), dict(app.depth_presets)

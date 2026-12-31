@@ -83,9 +83,9 @@ class PresetDialog(ctk.CTkToplevel):
         self.attributes("-alpha", 1)
         self.name_entry.focus_set()
         if self.tk.call("tk", "windowingsystem") == "win32":
-            # A closing native menu may return focus to its owner after the
-            # new editor has mapped. Check once, after the menu event unwinds.
-            app.after_idle(self._finish_opening)
+            # Windows can deliver the previous activation after Tk's idle
+            # callbacks. Recheck once without delaying the initial keystroke.
+            app.after(60, self._finish_opening)
 
     def _finish_opening(self):
         if not self.winfo_exists() or not self.winfo_viewable():
@@ -100,7 +100,9 @@ class PresetDialog(ctk.CTkToplevel):
         user.GetForegroundWindow.restype = wintypes.HWND
         user.GetAncestor.restype = wintypes.HWND
         owner = user.GetAncestor(wintypes.HWND(self.app.winfo_id()), 2)
-        if owner and user.GetForegroundWindow() == owner:
+        editor = user.GetAncestor(wintypes.HWND(self.winfo_id()), 2)
+        foreground = user.GetForegroundWindow()
+        if foreground and foreground in (owner, editor):
             self.name_entry._entry.focus_force()
 
     def label(self, row, key):
