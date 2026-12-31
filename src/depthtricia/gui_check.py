@@ -199,30 +199,30 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         app.update()
                         if app.focus_get() is expected:
                             return
-                        assert expected.winfo_exists(), ("destroyed before focus", expected)
-                        assert time.monotonic() < deadline, (app.focus_get(), expected)
+                        assert expected.winfo_exists(), ("destroyed before focus", expected, actions)
+                        assert time.monotonic() < deadline, (app.focus_get(), expected, actions)
                         time.sleep(.01)
 
-                from .preset_dialog import PresetDialog
-                import traceback
-                def record_escape(event):
-                    print("EDITOR ESCAPE", event.widget, event.serial, event.time, flush=True)
-                def record_destroy(event):
-                    if isinstance(event.widget, PresetDialog):
-                        print("EDITOR DESTROY", event.widget, flush=True)
-                        traceback.print_stack(limit=7)
-                tk.Misc.bind_class(app, "Entry", "<Escape>", record_escape, add="+")
-                tk.Misc.bind_all(app, "<Destroy>", record_destroy, add="+")
+                actions = []
+                menu = app.preset_menu
+                previous = menu.cget("command")
+                def dispatch(label):
+                    actions.append(label)
+                    previous(label)
+                menu.configure(command=dispatch)
                 tk.Misc.focus_set(app.preset_menu)
                 check_focus(app.preset_menu)
                 for action in ("preset.create","preset.edit"):
                     for iteration in range(6):
-                        menu = app.preset_menu
+                        actions.clear()
+                        selected = menu.get()
+                        before_profile = app.current_profile()
                         tk.Menu.invoke(menu._dropdown_menu, list(menu.cget("values")).index(app.tr(action)))
                         dialog = app.preset_dialog
-                        print("EDITOR OPEN", dialog, dialog.winfo_exists(), flush=True)
                         check_focus(dialog.name_entry._entry)
                         assert dialog.title() == app.tr(action)
+                        assert actions == [app.tr(action)], actions
+                        assert menu.get() == selected and before_profile == app.current_profile()
                         fields = [w for w in dialog.winfo_children()
                                   if isinstance(w, (ctk.CTkEntry, ctk.CTkComboBox, ctk.CTkOptionMenu))]
                         assert len(fields) == 6
@@ -256,7 +256,10 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         check_focus(menu)
                         assert not dialog.winfo_exists()
                         assert unchanged == (app.current_profile(), app.depth_presets)
+                        assert actions == [app.tr(action)], actions
+                        assert menu.get() == selected and before_profile == app.current_profile()
                         print("EDITOR ROUND TRIP",locale,action,iteration,flush=True)
+                menu.configure(command=previous)
                 app.edit_presets(create=True)
                 app.update()
                 dialog = app.preset_dialog

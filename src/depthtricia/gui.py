@@ -322,7 +322,11 @@ class DepthTriciaApp(ctk.CTk):
     def _refresh_preset_menu(self):
         from .model_catalog import MODEL_STANDARD_RESOLUTIONS
         self.preset_choices = preset_choices(self.tr, self.depth_presets)
-        self.preset_menu.configure(values=[*self.preset_choices, self.tr("preset.create"), self.tr("preset.edit")])
+        values = [*self.preset_choices, self.tr("preset.create"), self.tr("preset.edit")]
+        # Do not delete and re-register the native menu's entries from its
+        # own command when only the current selection needs restoring.
+        if values != self.preset_menu.cget("values"):
+            self.preset_menu.configure(values=values)
         selected = ("own", self.active_preset) if self.active_preset else ("builtin", self.builtin_preset)
         self.preset_menu.set(next(label for label, value in self.preset_choices.items() if value == selected))
         names = {"da2": "DA2 Small", "da3": "DA3 Mono Large", "depthpro": "Depth Pro"}
