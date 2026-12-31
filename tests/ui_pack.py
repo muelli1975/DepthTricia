@@ -15,11 +15,25 @@ if source=='portable':
             obj=json.loads(p.read_text(encoding='utf-8-sig'))
             obj.update(version=version,source_commit=os.environ['GITHUB_SHA'],test_build=True)
             p.write_text(json.dumps(obj,indent=2),encoding='utf-8')
+    # The rebuilt EXE reads external JSON from the portable runtime.
+    resources = Path("src") / app.lower() / "locales"
+    target = base / "_internal" / app.lower() / "locales"
+    for language in ("de", "en"):
+        name = language + ".json"
+        data = (resources / name).read_bytes()
+        json.loads(data)
+        target.mkdir(parents=True, exist_ok=True)
+        (target / name).write_bytes(data)
     if (base/'source').is_dir():
         shutil.copytree(Path('src')/app.lower(),base/'source/src'/app.lower(),dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__'))
     with zipfile.ZipFile(zipname,'w',zipfile.ZIP_DEFLATED,compresslevel=2) as z:
         for file in base.rglob('*'):
             if file.is_file():z.write(file,file.relative_to(base.parent))
+    with zipfile.ZipFile(zipname) as archive:
+        for name in ("de.json", "en.json"):
+            entry = (target / name).relative_to(base.parent).as_posix()
+            if archive.read(entry) != (resources / name).read_bytes():
+                raise RuntimeError(f"Stale language file: {entry}")
     shutil.rmtree(base)
 else:
     original,=Path().glob(source)

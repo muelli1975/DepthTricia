@@ -55,7 +55,9 @@ class ProcessingController:
         device_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU"
         self._emit("start", "progress.start", "Verarbeitung gestartet.", total=len(images), count=len(images), device=device_name)
         directories = {key: output_dir / key for key in ("_temp", "sbs", "anaglyph")}
-        for directory in directories.values():
+        if self.config.photos.enabled:
+            directories["anaglyph"].mkdir(parents=True, exist_ok=True)
+        for directory in (directories["_temp"], directories["sbs"]):
             directory.mkdir(parents=True, exist_ok=True)
         suffix = build_output_suffix(self.config)
         items, records, pending = [], {}, []

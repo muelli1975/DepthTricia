@@ -171,6 +171,9 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
             app = DepthTriciaApp(app_dir, settings_path=settings)
             try:
                 app.update()
+                if locale == "de":
+                    assert app.input_file_button.cget("text") == "Auswählen …"
+                    assert app.input_subfolder_check.cget("text") == "Unterordner im Eingabeordner verwenden"
                 check_actions(app, Path(folder), locale)
                 app._set_processing_controls(True)
                 for widget in (app.preset_menu, app.original_size_check, app.photos_button, app.input_subfolder_check, app.use_depth_cache_check):

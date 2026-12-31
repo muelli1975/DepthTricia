@@ -184,6 +184,23 @@ def run(app_dir: Path) -> dict:
                 raise RuntimeError('Cached depth PNG was not exported')
             if pixels(items[0]) != original:
                 raise RuntimeError('Cached rendering changed pixels, dimensions, filenames or author')
+            from dataclasses import replace
+            from .photo_profiles import Photos, write_photo
+            from .image_input import load_render_image
+            precision = replace(config, photos=Photos(sbs="png16", cross="tif16", enabled=False))
+            rgb = np.arange(128 * 192 * 3, dtype=np.uint16).reshape(128, 192, 3)
+            for key, extension in (("tif16", ".tif"), ("png16", ".png")):
+                sample = temporary / ("precision" + extension)
+                write_photo(sample, rgb, key)
+                np.testing.assert_array_equal(load_render_image(sample, precision), rgb)
+                sample.unlink()
+            target = temporary / "precise"
+            precise = ProcessingController(precision, lambda event: None).run(source, target)[0]
+            assert precise.status == "ok" and precise.anaglyph_path is None
+            assert not (target / "anaglyph").exists()
+            assert precise.sbs_path.read_bytes()[24:26] == bytes([16, 2])
+            with Image.open(precise.cross_path) as written:
+                assert written.tag_v2[258] == (16, 16, 16) and written.getexif().get(315) == exif[315]
             batch_report = _batch_check(config, temporary, source, pixels, original)
         # Real shipped checkpoints, float ramps, landscape and portrait.
         from dataclasses import replace
