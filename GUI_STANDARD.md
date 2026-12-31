@@ -39,6 +39,8 @@ Für den Vergleich der Reaktionszeiten und des Speicherbedarfs unter Windows gil
 
 Mit `[inventory-test] LAUFNUMMER SHA256` lässt sich der Datei- und Lizenzvergleich für genau dieses Archiv separat wiederholen.
 
+Beim Start der Oberfläche müssen Cache und Bildverarbeitung entladen bleiben. Der Befehl für temporäre Dateien benötigt nur den Pfad. Beim Abbrechen müssen die vorhandenen Dateien unverändert bleiben. Bei einer Verknüpfung zu einem Ordner bleibt das Ziel vollständig erhalten.
+
 ## Wartung
 
 Die lokalen Module [ui_standard.py](src/depthtricia/ui_standard.py), [ui_ctk.py](src/depthtricia/ui_ctk.py) ermöglichen den Offline-Betrieb. [Die gemeinsamen Tests](tests/test_ui_standard.py) prüfen den festgelegten Quellstand und die Interaktion mit Tk. Für die grafischen Tests wird eine aktive Anzeige benötigt.
