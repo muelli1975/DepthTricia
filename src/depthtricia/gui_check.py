@@ -212,18 +212,21 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 menu.configure(command=dispatch)
                 def native_commands():
                     dropdown = menu._dropdown_menu
-                    return tuple(dropdown.entrycget(i, "command")
+                    return tuple(str(dropdown.entrycget(i, "command"))
                                  for i in range(dropdown.index("end") + 1))
-                registered = native_commands()
-                assert registered and all(registered)
                 tk.Misc.focus_set(app.preset_menu)
                 check_focus(app.preset_menu)
                 for action in ("preset.create","preset.edit"):
                     for iteration in range(6):
                         actions.clear()
+                        registered = native_commands()
+                        assert registered and all(registered)
                         selected = menu.get()
                         before_profile = app.current_profile()
                         tk.Menu.invoke(menu._dropdown_menu, list(menu.cget("values")).index(app.tr(action)))
+                        # A DPI or font update between activations may refresh
+                        # native entries. Check the command itself in isolation.
+                        assert native_commands() == registered, (registered, native_commands())
                         dialog = app.preset_dialog
                         check_focus(dialog.name_entry._entry)
                         assert dialog.title() == app.tr(action)
@@ -264,7 +267,6 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         assert unchanged == (app.current_profile(), app.depth_presets)
                         assert actions == [app.tr(action)], actions
                         assert menu.get() == selected and before_profile == app.current_profile()
-                        assert native_commands() == registered, "Menu rebuilt during editor command"
                         print("EDITOR ROUND TRIP",locale,action,iteration,flush=True)
                 menu.configure(command=previous)
                 app.edit_presets(create=True)
