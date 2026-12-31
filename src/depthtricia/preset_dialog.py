@@ -51,7 +51,7 @@ class PresetDialog(ctk.CTkToplevel):
                      button_hover_color=LANGUAGE_HOVER, text_color=TEXT,
                      dropdown_fg_color=LANGUAGE_DROPDOWN_BG,
                      dropdown_hover_color=LANGUAGE_DROPDOWN_HOVER, dropdown_text_color=TEXT)
-        self.row(0, "preset.name", self.name)
+        self.name_entry = self.row(0, "preset.name", self.name)
         self.label(1, "label.depth_model")
         self.model_menu = ui_widgets.CTkOptionMenu(self, variable=self.model,
             values=list(DEPTH_MODELS.values()), command=self.choose_model, dynamic_resizing=False, **style)
@@ -81,14 +81,16 @@ class PresetDialog(ctk.CTkToplevel):
 
         self.update_idletasks()
         self.attributes("-alpha", 1)
+        self.name_entry.focus_set()
 
     def label(self, row, key):
         ctk.CTkLabel(self, text=self.app.tr(key)).grid(row=row, column=0, padx=18, pady=8, sticky="w")
 
     def row(self, row, key, variable):
         self.label(row, key)
-        ctk.CTkEntry(self, textvariable=variable, fg_color=INPUT_BG,
-            border_color=BORDER).grid(row=row, column=1, padx=18, pady=8, sticky="ew")
+        entry = ctk.CTkEntry(self, textvariable=variable, fg_color=INPUT_BG, border_color=BORDER)
+        entry.grid(row=row, column=1, padx=18, pady=8, sticky="ew")
+        return entry
 
     def resolution_value(self):
         if self.model_id == "depthpro":

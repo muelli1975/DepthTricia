@@ -186,6 +186,30 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                     assert f'{profile.edge_x}/{profile.edge_y}' in app.preset_info.cget('text')
                 app._choose_preset(next(label for label, entry in app.preset_choices.items() if entry == ('builtin', 'standard')))
                 assert app.model_id == 'da3' and app.device_id == 'auto'
+                import tkinter as tk
+                import time
+                def check_focus(expected):
+                    deadline = time.monotonic()+1
+                    while True:
+                        app.update()
+                        if app.focus_get() is expected:
+                            return
+                        assert time.monotonic()<deadline, (app.focus_get(),expected)
+                        time.sleep(.01)
+
+                tk.Misc.focus_set(app.preset_menu)
+                check_focus(app.preset_menu)
+                for action in ("preset.create","preset.edit"):
+                    for iteration in range(2):
+                        menu = app.preset_menu
+                        tk.Menu.invoke(menu._dropdown_menu, list(menu.cget("values")).index(app.tr(action)))
+                        dialog = app.preset_dialog
+                        check_focus(dialog.name_entry._entry)
+                        assert dialog.title() == app.tr(action)
+                        dialog.name_entry._entry.event_generate("<Escape>")
+                        check_focus(menu)
+                        assert not dialog.winfo_exists()
+                        print("EDITOR ROUND TRIP",locale,action,iteration,flush=True)
                 app.edit_presets(create=True)
                 app.update()
                 dialog = app.preset_dialog
