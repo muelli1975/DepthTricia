@@ -4,7 +4,6 @@ from dataclasses import asdict
 from depthtricia import app_dialogs as messagebox
 from pathlib import Path
 import customtkinter as ctk
-from tkinter import ttk
 from .app_dialogs import configure_dialog_styles
 
 from .config import InferencePreset, BUILTIN_PRESETS
@@ -74,22 +73,14 @@ class PresetDialog(ctk.CTkToplevel):
         for column, key, command in ((0, "preset.delete", self.delete),
                                      (2, "preset.cancel", self.destroy),
                                      (3, "preset.save", self.save)):
-            style = "Primary.Dialog.TButton" if key == "preset.save" else "Dialog.TButton"
-            button = DialogButton(buttons, text=app.tr(key), command=command, style=style)
+            button = DialogButton(buttons, text=app.tr(key), command=command)
             button.grid(row=0, column=column, padx=(0 if column == 0 else 8, 0))
             if key == "preset.delete" and not self.editing_name:
                 button.state(["disabled"])
-            for event in ("<Return>", "<KP_Enter>"):
-                button.bind(event, self._activate_button)
         self.bind("<Escape>", lambda event: self.destroy())
 
         self.update_idletasks()
         self.attributes("-alpha", 1)
-
-    @staticmethod
-    def _activate_button(event):
-        event.widget.invoke()
-        return "break"
 
     def label(self, row, key):
         ctk.CTkLabel(self, text=self.app.tr(key)).grid(row=row, column=0, padx=18, pady=8, sticky="w")

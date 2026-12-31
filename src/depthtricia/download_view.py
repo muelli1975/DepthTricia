@@ -216,20 +216,12 @@ class DownloadDialog(simpledialog.Dialog):
         actions.pack(fill='x', padx=12, pady=8)
         text = ('Herunterladen und starten' if self.german else 'Download and start') if self.rows else (
                 'Einrichten und starten' if self.german else 'Set up and start')
-        cancel = DialogButton(actions, style='Download.Dialog.TButton', text='Abbrechen' if self.german else 'Cancel', command=self.cancel)
-        accept = DialogButton(actions, style='Download.Dialog.TButton', text=text, command=self.ok)
+        cancel = DialogButton(actions, text='Abbrechen' if self.german else 'Cancel', command=self.cancel)
+        accept = DialogButton(actions, text=text, command=self.ok)
         accept.pack(side='right')
         cancel.pack(side='right', padx=6)
-        for button in (cancel, accept):
-            for key in ('<Return>', '<KP_Enter>'):
-                button.bind(key, self.activate_button)
         self.initial_focus = cancel
         self.bind('<Escape>', self.cancel)
-
-    @staticmethod
-    def activate_button(event):
-        event.widget.invoke()
-        return 'break'
 
     def apply(self):
         self.result = True

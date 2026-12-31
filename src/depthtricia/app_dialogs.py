@@ -14,22 +14,10 @@ def configure_dialog_styles(window):
     style = ttk.Style(window)
     # Native themes can ignore widget colors. Use clam elements only for
     # these dialog controls, preserving the theme of the owner window.
-    for element, source in [('Dialog.border', 'Button.border'),
-                            ('Dialog.trough', 'Vertical.Scrollbar.trough'),
+    for element, source in [('Dialog.trough', 'Vertical.Scrollbar.trough'),
                             ('Dialog.thumb', 'Vertical.Scrollbar.thumb')]:
         if element not in style.element_names():
             style.element_create(element, 'from', 'clam', source)
-    style.layout('Dialog.TButton', [('Dialog.border', {'sticky': 'nswe', 'children': [
-        ('Button.padding', {'sticky': 'nswe', 'children': [('Button.label', {'sticky': 'nswe'})]})]})])
-    style.configure('Dialog.TButton', background=SURFACE, foreground=TEXT, padding=(9, 5),
-                    bordercolor='#333333', lightcolor=SURFACE, darkcolor=SURFACE)
-    style.map('Dialog.TButton', background=[('active', '#282828')],
-              bordercolor=[('focus', GOLD), ('active', GOLD)])
-    style.configure('Primary.Dialog.TButton', foreground='#c6a95e', bordercolor='#9c7c38')
-    style.map('Primary.Dialog.TButton', background=[('active', '#c6a95e')],
-              foreground=[('active', '#111111')], bordercolor=[('focus', '#c6a95e'), ('active', '#c6a95e')])
-    style.configure('Download.Dialog.TButton', background=SURFACE, foreground=TEXT, padding=(9, 5))
-    style.map('Download.Dialog.TButton', background=[('active', '#282828')], bordercolor=[('active', '#9c7c38'), ('focus', '#c6a95e')])
     style.layout('Dialog.Vertical.TScrollbar', [('Dialog.trough', {'sticky': 'ns', 'children': [
         ('Dialog.thumb', {'expand': True, 'sticky': 'nswe'})]})])
     style.configure('Dialog.Vertical.TScrollbar', troughcolor=SURFACE, background='#555555',
@@ -89,13 +77,10 @@ class ActionDialog(simpledialog.Dialog):
         actions = tk.Frame(self, background=PANEL)
         actions.pack(anchor='e', padx=17, pady=(4, 14))
         if self.cancel_text:
-            cancel = DialogButton(actions, name='cancel', text=self.cancel_text, command=self.cancel, style='Dialog.TButton')
+            cancel = DialogButton(actions, name='cancel', text=self.cancel_text, command=self.cancel)
             cancel.pack(side='left', padx=(0, 8))
-        accept = DialogButton(actions, name='accept', text=self.action_text, command=self.ok, style='Dialog.TButton')
+        accept = DialogButton(actions, name='accept', text=self.action_text, command=self.ok)
         accept.pack(side='left')
-        for button in actions.winfo_children():
-            for key in ('<Return>', '<KP_Enter>'):
-                button.bind(key, self.activate)
         if not self.has_entry:
             self.initial_focus = cancel if self.cancel_text else accept
         self.bind('<Escape>', self.cancel)
