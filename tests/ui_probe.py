@@ -87,6 +87,18 @@ def _ui04_probe(root):
                 continue
             area = item._canvas if kind == 'CTkCheckBox' else item
             data['corners'].append([str(item), kind, rect(area), item.cget('corner_radius')])
+        for kind, n, radius in (('CTkFrame', 3, 0), ('CTkEntry', 3, 0), ('CTkCheckBox', 8, 2)):
+            items = [v for v in data['corners'] if v[1] == kind]
+            if len(items) != n:
+                data['problems'].append(['count', kind, n, len(items)])
+            for path, _, (_, _, width, height), actual in items:
+                scale = data['dpi'] / 96
+                if actual != radius:
+                    data['problems'].append(['radius', path, actual, radius])
+                if kind == 'CTkCheckBox' and (width != height or height != round(24 * scale)):
+                    data['problems'].append(['checkbox size', path, width, height])
+                if kind == 'CTkEntry' and height != round(28 * scale):
+                    data['problems'].append(['entry height', path, height])
         style=ttk.Style(root)
         # Record effective fonts, including inner CTk labels, before moving focus.
         data['typography'] = []
