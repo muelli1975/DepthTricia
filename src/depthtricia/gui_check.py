@@ -206,9 +206,13 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         dialog = app.preset_dialog
                         check_focus(dialog.name_entry._entry)
                         assert dialog.title() == app.tr(action)
+                        unchanged = app.current_profile(), dict(app.depth_presets)
+                        dialog.name_entry.insert(0, "Uncommitted")
+                        assert dialog.name.get().startswith("Uncommitted")
                         dialog.name_entry._entry.event_generate("<Escape>")
                         check_focus(menu)
                         assert not dialog.winfo_exists()
+                        assert unchanged == (app.current_profile(), app.depth_presets)
                         print("EDITOR ROUND TRIP",locale,action,iteration,flush=True)
                 app.edit_presets(create=True)
                 app.update()
