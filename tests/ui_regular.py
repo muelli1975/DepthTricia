@@ -8,11 +8,11 @@ from PIL import ImageChops
 
 # Client-relative button rectangles from a separate geometry check at 1920x1080.
 # Reject unexpected layouts, wrong hits and mismatched dialog titles.
-CASES = {(96, 'de'): [[1280, 880], {'Auswählen': [285, 152, 110, 28]}],
+CASES = {(96, 'de'): [[1280, 880], {'Auswählen …': [285, 152, 110, 28]}],
  (96, 'en'): [[1280, 880], {'Choose': [277, 152, 110, 28]}],
- (120, 'de'): [[1600, 965], {'Auswählen': [336, 190, 138, 35]}],
+ (120, 'de'): [[1600, 965], {'Auswählen …': [336, 190, 138, 35]}],
  (120, 'en'): [[1600, 965], {'Choose': [334, 190, 138, 35]}],
- (144, 'de'): [[1890, 944], {'Auswählen': [408, 226, 165, 42]}],
+ (144, 'de'): [[1890, 944], {'Auswählen …': [408, 226, 165, 42]}],
  (144, 'en'): [[1890, 944], {'Choose': [399, 226, 165, 42]}]}
 PICKER = {'DepthTricia': ('Einzelbild auswählen','Choose a single image'),
           'Wigglinde': ('SBS-Bild auswählen','Choose SBS image')}
@@ -50,7 +50,7 @@ def interact(row, proc, name):
     if APP in HELP:
         expected[('F1 · Bedienhilfe','F1 · Controls')[index]] = HELP[APP][index]
     if APP in PICKER:
-        expected[('Auswählen','Choose')[index]] = PICKER[APP][index]
+        expected[('Auswählen …','Choose')[index]] = PICKER[APP][index]
     require(buttons and buttons.keys()==expected.keys(),'incomplete scenario')
     for label, (x,y,w,t) in buttons.items():
         caption = expected[label]
