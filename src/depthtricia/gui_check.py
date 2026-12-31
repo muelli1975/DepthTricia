@@ -205,7 +205,7 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 tk.Misc.focus_set(app.preset_menu)
                 check_focus(app.preset_menu)
                 for action in ("preset.create","preset.edit"):
-                    for iteration in range(2):
+                    for iteration in range(6):
                         menu = app.preset_menu
                         tk.Menu.invoke(menu._dropdown_menu, list(menu.cget("values")).index(app.tr(action)))
                         dialog = app.preset_dialog
@@ -223,6 +223,17 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                             field._canvas.event_generate("<Leave>")
                             app.update()
                             assert field.winfo_geometry() == before
+                        # Once a different field owns focus, finishing the
+                        # opening sequence may not redirect the next keystroke.
+                        if iteration == 0 and app.tk.call("tk", "windowingsystem") == "win32":
+                            last = next(field._entry for field in fields
+                                        if isinstance(field, ctk.CTkEntry) and field is not dialog.name_entry)
+                            last.focus_set()
+                            check_focus(last)
+                            dialog._finish_opening()
+                            check_focus(last)
+                            dialog.name_entry.focus_set()
+                            check_focus(dialog.name_entry._entry)
                         unchanged = app.current_profile(), dict(app.depth_presets)
                         dialog.name_entry.insert(0, "Uncommitted")
                         assert dialog.name.get().startswith("Uncommitted")
