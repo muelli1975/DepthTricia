@@ -6,6 +6,56 @@ name: DepthTricia 1.1 · Windows UI 0.5 test only
 permissions:
   contents: read
 jobs:
+  package-inventory:
+    if: github.event.repository.private == false && contains(github.event.head_commit.message, '[inventory-test]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        path: checks
+        repository: muelli1975/StereoFine
+        ref: 8b1fac1595ad251b73db374cc2c3ad3895f0abde
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          /tests/package_manifest.py
+          /tests/test_package_manifest.py
+          /tests/package_sources.py
+    - run: python3 checks/tests/test_package_manifest.py -v
+    - name: Identify both packages and download without starting the programs
+      id: files
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NOTE: ${{ github.event.head_commit.message }}
+        PREDECESSOR: '{"version":"1.0","commit":"e45735d59395685457652994f358fb86bd6caec9","files":[["DepthTricia_1.0.zip","5197c9c53e18ca9c969236a99a45cd2b7267d2dd0bfb1b81bfcad6aa8b931ad4"]]}'
+      run: python3 checks/tests/package_sources.py
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ steps.files.outputs.previous }}
+        path: old-code
+        persist-credentials: false
+        sparse-checkout-cone-mode: false
+        sparse-checkout: '**/*.py'
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ steps.files.outputs.candidate }}
+        path: new-code
+        persist-credentials: false
+        sparse-checkout-cone-mode: false
+        sparse-checkout: '**/*.py'
+    - run: python3 checks/tests/package_manifest.py inventory-spec.json
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ github.event.repository.name }}-Windows-inventory
+        path: inventory.json.gz
+        retention-days: 7
+        if-no-files-found: error
+        compression-level: 0
+
   offline-checks:
     if: github.event.repository.private == false && contains(github.event.head_commit.message, '[contract-test]')
     runs-on: ubuntu-24.04
