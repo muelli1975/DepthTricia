@@ -73,6 +73,7 @@ def check_actions(app, directory, locale):
 
     footer = app.start_button, app.cancel_button
     geometry = [snapshot(w) for w in footer]
+    from .theme import INPUT_BG, BORDER, RADIUS_CONTROL
     checks = app.save_depth_map_check, app.save_cross_check, app.original_size_check
     selected = [w.get() for w in checks]
     for running in (False, True, False):
@@ -98,7 +99,6 @@ def check_actions(app, directory, locale):
             assert slider.cget("fg_color") == "#333333"
             assert slider.cget("progress_color") == ("#333333" if running else "#9c7c38")
         for field in (app.input_file_entry, app.input_folder_entry, app.output_entry):
-            from .theme import INPUT_BG, BORDER, RADIUS_CONTROL
             assert field.cget("fg_color") == INPUT_BG and field.cget("border_color") == BORDER
             assert field.cget("corner_radius") == RADIUS_CONTROL
         for item in (*checks, app.deviation_slider, app.window_position_slider, app.clear_temp_button):
@@ -170,11 +170,14 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 app._set_processing_controls(True)
                 for widget in (app.preset_menu, app.original_size_check, app.save_depth_map_check, app.save_cross_check, app.gray_anaglyph_check):
                     assert widget.cget('state') == 'disabled', 'Processing controls are not locked'
-                from .theme import TEXT_DISABLED, CHECKBOX_DISABLED
+                from .theme import TEXT_DISABLED
                 assert app.preset_menu.cget('text_color_disabled') == TEXT_DISABLED
                 assert app.language_menu.cget('text_color_disabled') == TEXT_DISABLED
-                assert app.original_size_check.cget('fg_color') == CHECKBOX_DISABLED
-                assert app.save_depth_map_check.cget('fg_color') == CHECKBOX_DISABLED
+                for box in (app.original_size_check, app.save_depth_map_check):
+                    assert box.cget("state") == "disabled"
+                    expected = "#444444" if box.get() else "#202020"
+                    assert box._canvas.itemcget("inner_parts", "fill").lower() == expected
+                    assert box._text_label.cget("fg").lower() == TEXT_DISABLED
                 app._set_processing_controls(False)
                 for key, profile in BUILTIN_PRESETS.items():
                     label = next(label for label, entry in app.preset_choices.items() if entry == ('builtin', key))

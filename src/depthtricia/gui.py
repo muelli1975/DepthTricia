@@ -33,7 +33,7 @@ from .theme import (
     GOLD, GOLD_LIGHT,
     INPUT_BG,
     SLIDER_TRACK, SLIDER_PROGRESS, SLIDER_BUTTON, SLIDER_BUTTON_HOVER,
-    SLIDER_DISABLED_PROGRESS, SLIDER_DISABLED_BUTTON, CHECKBOX_DISABLED,
+    SLIDER_DISABLED_PROGRESS, SLIDER_DISABLED_BUTTON,
     PROGRESS_TRACK,
     LANGUAGE_BG, LANGUAGE_BUTTON_BG, LANGUAGE_HOVER,
     LANGUAGE_DROPDOWN_BG, LANGUAGE_DROPDOWN_HOVER,
@@ -43,6 +43,18 @@ from .theme import (
 APP_NAME = "DepthTricia"
 ERROR_LOG_NAME = "depthtricia_error.log"
 
+
+
+def _path_entry(parent, variable):
+    return ctk.CTkEntry(parent, textvariable=variable, fg_color=INPUT_BG, border_color=BORDER,
+                        text_color=TEXT, placeholder_text_color=TEXT_MUTED, corner_radius=RADIUS_CONTROL)
+
+
+def _checkbox(*args, **kwargs):
+    box = ui_widgets.CTkCheckBox(*args, text_color=TEXT, text_color_disabled=TEXT_DISABLED, **kwargs)
+    # Preserve the existing local shape. The adapter handles state and paint.
+    box.configure(corner_radius=4)
+    return box
 
 
 def _bind_entry_focus(root):
@@ -136,7 +148,6 @@ class DepthTriciaApp(ctk.CTk):
         self.error_log_lines: list[str] = []
         self._last_progress_value = 0.0
         self._build_layout()
-        self._apply_widget_style()
         self._set_processing_controls(running=False)
         self._update_window_position_label()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -155,51 +166,6 @@ class DepthTriciaApp(ctk.CTk):
         self._build_main_area()
         self._build_footer()
 
-    def _apply_widget_style(self) -> None:
-        """Wendet die zentrale Palette auf alle Standard-Bedienelemente an."""
-
-        def walk(widget):
-            try:
-                name = widget.__class__.__name__
-                if name == "CTkCheckBox":
-                    widget.configure(
-                        fg_color=GOLD,
-                        hover_color=GOLD_LIGHT,
-                        border_color=BORDER,
-                        text_color=TEXT,
-                        text_color_disabled=TEXT_DISABLED,
-                        corner_radius=4,
-                    )
-                elif name == "CTkSlider":
-                    widget.configure(
-                        fg_color=SLIDER_TRACK,
-                        progress_color=SLIDER_PROGRESS,
-                        button_color=SLIDER_BUTTON,
-                        button_hover_color=SLIDER_BUTTON_HOVER,
-                    )
-                elif name == "CTkProgressBar":
-                    widget.configure(fg_color=PROGRESS_TRACK, progress_color=GOLD)
-                elif name == "CTkEntry":
-                    widget.configure(
-                        fg_color=INPUT_BG,
-                        border_color=BORDER,
-                        text_color=TEXT,
-                        placeholder_text_color=TEXT_MUTED,
-                        corner_radius=RADIUS_CONTROL,
-                    )
-            except Exception as exc:
-                self.error_log_lines.append(
-                    f"UI-Stil konnte für {name} nicht angewendet werden: {exc}\n"
-                    f"{traceback.format_exc()}"
-                )
-            for child in widget.winfo_children():
-                walk(child)
-
-        warning_count_before = len(self.error_log_lines)
-        walk(self)
-        if len(self.error_log_lines) > warning_count_before:
-            self._write_error_log()
-
     def _set_slider_enabled(self, slider, enabled: bool) -> None:
         slider.configure(
             state="normal" if enabled else "disabled",
@@ -212,11 +178,7 @@ class DepthTriciaApp(ctk.CTk):
         )
 
     def _set_checkbox_enabled(self, checkbox, enabled: bool) -> None:
-        checkbox.configure(
-            state="normal" if enabled else "disabled",
-            fg_color=GOLD if enabled else CHECKBOX_DISABLED,
-            hover_color=GOLD_LIGHT if enabled else CHECKBOX_DISABLED,
-        )
+        checkbox.configure(state="normal" if enabled else "disabled")
 
     def _set_processing_controls(self, running: bool) -> None:
         state = "disabled" if running else "normal"
@@ -472,7 +434,7 @@ class DepthTriciaApp(ctk.CTk):
         frame = ctk.CTkFrame(parent, fg_color="transparent")
         frame.grid(row=row + 1, column=0, sticky="ew", padx=20, pady=(0, 14))
         frame.grid_columnconfigure(0, weight=1)
-        entry = ctk.CTkEntry(frame, textvariable=variable)
+        entry = _path_entry(frame, variable)
         entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
         button = ui_widgets.CTkButton(
             frame, text=self.tr("button.choose"), width=110, command=command
@@ -498,7 +460,7 @@ class DepthTriciaApp(ctk.CTk):
         )
         self._separator(parent, 5, pady=(8, 4))
         self._section_title(parent, "section.output", 6)
-        self.input_subfolder_check = ui_widgets.CTkCheckBox(
+        self.input_subfolder_check = _checkbox(
             parent, text=self.tr("option.input_subfolder"),
             variable=self.use_input_subfolder, command=self._on_output_mode_changed,
         )
@@ -512,41 +474,41 @@ class DepthTriciaApp(ctk.CTk):
         output_row = ctk.CTkFrame(parent, fg_color="transparent")
         output_row.grid(row=9, column=0, sticky="ew", padx=20, pady=(0, 8))
         output_row.grid_columnconfigure(0, weight=1)
-        self.output_entry = ctk.CTkEntry(output_row, textvariable=self.output_folder)
+        self.output_entry = _path_entry(output_row, self.output_folder)
         self.output_entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
         self.output_button = ui_widgets.CTkButton(
             output_row, text=self.tr("button.choose"), width=110,
             command=self.choose_output_folder,
         )
         self.output_button.grid(row=0, column=1, sticky="e")
-        self.gray_anaglyph_check = ui_widgets.CTkCheckBox(
+        self.gray_anaglyph_check = _checkbox(
             parent, text=self.tr("option.gray_anaglyph"), variable=self.gray_anaglyph, command=self._save_paths
         )
         self.gray_anaglyph_check.grid(row=11, column=0, sticky="w", padx=20, pady=(0, 8))
-        self.save_cross_check = ui_widgets.CTkCheckBox(
+        self.save_cross_check = _checkbox(
             parent, text=self.tr("option.save_cross"), variable=self.save_cross,
             command=self._save_paths,
         )
         self.save_cross_check.grid(row=12, column=0, sticky="w", padx=20, pady=(0, 8))
-        self.save_depth_map_check = ui_widgets.CTkCheckBox(
+        self.save_depth_map_check = _checkbox(
             parent, text=self.tr("option.save_depth_map"), variable=self.save_depth_map,
             command=self._save_paths,
         )
         self.save_depth_map_check.grid(row=13, column=0, sticky="w", padx=20, pady=(0, 8))
-        self.original_size_check = ui_widgets.CTkCheckBox(
+        self.original_size_check = _checkbox(
             parent, text=self.tr("option.original_size"), variable=self.original_size,
             command=self._save_paths,
         )
         self.original_size_check.grid(row=10, column=0, sticky="w", padx=20, pady=(0, 8))
         self._separator(parent, 14, pady=(8, 4))
         self._section_title(parent, "section.options", 15).grid_configure(pady=(8, 8))
-        self.use_depth_cache_check = ui_widgets.CTkCheckBox(
+        self.use_depth_cache_check = _checkbox(
             parent, text=self.tr("option.reuse_depth"), variable=self.use_depth_cache
         )
         self.use_depth_cache_check.grid(
             row=16, column=0, sticky="w", padx=20, pady=(0, 8)
         )
-        self.append_settings_check = ui_widgets.CTkCheckBox(
+        self.append_settings_check = _checkbox(
             parent, text=self.tr("option.append_settings"),
             variable=self.append_settings_to_filename,
         )
@@ -601,7 +563,7 @@ class DepthTriciaApp(ctk.CTk):
     def _build_options_card(self, parent) -> None:
         self._section_title(parent, "section.floating_window", 0)
         self._hint(parent, "hint.floating_window", 1, pady=(0, 12))
-        self.float_symmetry_check = ui_widgets.CTkCheckBox(
+        self.float_symmetry_check = _checkbox(
             parent, text=self.tr("option.symmetric"),
             variable=self.float_lr_symmetric, command=self._on_float_symmetry_changed,
         )
