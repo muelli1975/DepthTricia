@@ -31,6 +31,14 @@ Für Aktionsbuttons Leertaste, Eingabe und Eingabe am Nummernblock prüfen. Eine
 
 Die beiden Kopfzeilen bei geringem Platz und die einzeilige Darstellung mit ausreichender Breite in beiden Sprachen prüfen. Die eingeklappten Werte im Preseteditor müssen nach dem Speichern beim erneuten Öffnen erhalten bleiben.
 
+## Prüfung der Dialoge und Pakete
+
+Vor dem Einblenden müssen Dialogtasten dieselben Maße anfordern wie im sichtbaren Fenster. Die Tasten der Hauptanwendung verwenden die gemeinsame Tastatursteuerung. Eigenständig geöffnete Dialoge behalten die lokale Steuerung.
+
+Für den Vergleich der Reaktionszeiten und des Speicherbedarfs unter Windows gilt `[response-test] LAUFNUMMER SHA256`. Die Prüfsumme gehört zur ZIP-Datei der regulären Fassung. Die Prüfung vergleicht die beiden Programme auf demselben Desktop.
+
+Mit `[inventory-test] LAUFNUMMER SHA256` lässt sich der Datei- und Lizenzvergleich für genau dieses Archiv separat wiederholen.
+
 ## Wartung
 
 Die lokalen Module [ui_standard.py](src/depthtricia/ui_standard.py), [ui_ctk.py](src/depthtricia/ui_ctk.py) ermöglichen den Offline-Betrieb. [Die gemeinsamen Tests](tests/test_ui_standard.py) prüfen den festgelegten Quellstand und die Interaktion mit Tk. Für die grafischen Tests wird eine aktive Anzeige benötigt.
