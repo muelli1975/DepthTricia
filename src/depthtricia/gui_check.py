@@ -83,6 +83,24 @@ def check_actions(app, directory, locale):
         app.update()
         assert [snapshot(w) for w in footer] == geometry
         assert [w.get() for w in checks] == selected
+        for widget in checks:
+            # Check the painted parts. CTk option values may differ from
+            # the actual surface after a theme or enabled-state change.
+            canvas = widget._canvas
+            def fills(tag):
+                return {canvas.itemcget(i, "fill").lower() for i in canvas.find_withtag(tag)}
+            fill = ("#444444" if running else "#9c7c38") if widget.get() else "#202020"
+            assert fills("inner_parts") == {fill}, (widget, running, fills("inner_parts"))
+            if widget.get():
+                assert fills("checkmark") == {"#f2f2f2"}
+            assert widget.cget("checkbox_width") == widget.cget("checkbox_height") == 24
+        for slider in (app.deviation_slider, app.window_position_slider):
+            assert slider.cget("fg_color") == "#333333"
+            assert slider.cget("progress_color") == ("#333333" if running else "#9c7c38")
+        for field in (app.input_file_entry, app.input_folder_entry, app.output_entry):
+            from .theme import INPUT_BG, BORDER, RADIUS_CONTROL
+            assert field.cget("fg_color") == INPUT_BG and field.cget("border_color") == BORDER
+            assert field.cget("corner_radius") == RADIUS_CONTROL
         for item in (*checks, app.deviation_slider, app.window_position_slider, app.clear_temp_button):
             assert (item.cget("state")=="disabled") == running, (item,running)
         assert app.start_button.role == "start" and app.cancel_button.role == "danger"
