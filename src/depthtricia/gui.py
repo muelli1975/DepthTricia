@@ -19,14 +19,13 @@ except ModuleNotFoundError as exc:
 from . import ui_ctk as ui_widgets
 from . import __version__
 from .titlebar import install_tk_titlebars
-from .cache import clear_temporary_files
 from .config import ProcessingConfig, InferencePreset, BUILTIN_PRESETS
 from .presets import restore_presets, preset_choices
 from .model_catalog import DEPTH_MODELS, missing_files
 from .i18n import Translator
 from .models import ProgressEvent
 from .settings import load_settings, save_settings
-from .path_logic import preferred_dialog_directory, resolve_output_dir
+from .path_logic import clear_temporary_files, preferred_dialog_directory, resolve_output_dir
 from .theme import (
     BG_MAIN, BG_SOFT, PANEL, BORDER,
     TEXT, TEXT_MUTED, TEXT_DISABLED,

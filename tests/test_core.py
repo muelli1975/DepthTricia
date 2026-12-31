@@ -168,3 +168,35 @@ def test_complete_preset_migration_preserves_own_names_and_old_cpu_choice():
     assert profile2 == BUILTIN_PRESETS['standard']
     assert active2 == '' and builtin2 == 'standard' and own2 == own
 
+
+def test_temporary_cleanup_is_confined_to_temp(tmp_path):
+    from depthtricia.path_logic import clear_temporary_files
+
+    keep = tmp_path / "keep.txt"
+    keep.write_bytes(b"original")
+    with pytest.raises(ValueError):
+        clear_temporary_files(tmp_path)
+    scratch = tmp_path / "_temp"
+    scratch.mkdir()
+    (scratch / "depth.npy").write_bytes(b"cached")
+    clear_temporary_files(scratch)
+    assert not scratch.exists()
+    clear_temporary_files(scratch)
+    assert keep.read_bytes() == b"original"
+
+
+def test_temporary_link_does_not_clean_target(tmp_path):
+    from depthtricia.path_logic import clear_temporary_files
+
+    folder = tmp_path / "original"
+    folder.mkdir()
+    keep = folder / "keep.txt"
+    keep.write_bytes(b"original")
+    scratch = tmp_path / "_temp"
+    try:
+        scratch.symlink_to(folder, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"Cannot create a directory link: {exc}")
+    clear_temporary_files(scratch)
+    assert not scratch.is_symlink()
+    assert keep.read_bytes() == b"original"

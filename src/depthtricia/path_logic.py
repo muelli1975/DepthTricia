@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 from typing import Iterable
 
 
@@ -50,3 +51,11 @@ def preferred_dialog_directory(
     fallback = fallback or Path.home()
     return fallback if fallback.is_dir() else Path.cwd()
 
+
+def clear_temporary_files(temp_dir: Path) -> None:
+    if temp_dir.name != "_temp":
+        raise ValueError("Nur der interne _temp-Ordner darf gelöscht werden.")
+    if temp_dir.is_symlink():
+        temp_dir.unlink()
+    elif temp_dir.exists():
+        shutil.rmtree(temp_dir)

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 from pathlib import Path
 
 import numpy as np
@@ -80,12 +79,3 @@ def save_depth(path: Path, record: Path, depth: np.ndarray, identity: dict) -> N
     partial = record.with_name(record.name + ".partial")
     partial.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     partial.replace(record)
-
-
-def clear_temporary_files(temp_dir: Path) -> None:
-    if temp_dir.name != "_temp":
-        raise ValueError("Nur der interne _temp-Ordner darf gelöscht werden.")
-    if temp_dir.is_symlink():
-        temp_dir.unlink()
-    elif temp_dir.exists():
-        shutil.rmtree(temp_dir)
