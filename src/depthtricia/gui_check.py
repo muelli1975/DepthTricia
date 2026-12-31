@@ -327,7 +327,16 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 assert app.preset_menu.cget('width') == 220
                 app.original_size.set(True)
                 app.save_depth_map.set(True)
-                dialog = app._open_photos()
+                # Let Tk restore the owner after saving the preset. Open the
+                # next dialog through the focused button, as a user would.
+                check_focus(menu)
+                tk.Misc.focus_set(app.photos_button)
+                check_focus(app.photos_button)
+                app.photos_button.event_generate("<KeyPress-Return>")
+                app.photos_button.event_generate("<KeyRelease-Return>")
+                app.update()
+                dialog = app.grab_current()
+                assert dialog and dialog.winfo_viewable()
                 check_focus(dialog.sbs)
                 assert dialog.sbs._focused and dialog.sbs._canvas.find_withtag("standard04")
                 assert "Standard04Keys" in dialog.sbs.bindtags()
