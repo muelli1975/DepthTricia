@@ -105,3 +105,44 @@ def load_work_image(
 
         return np.asarray(image).copy()
 
+
+
+def load_render_image(path, config):
+    """Retain source samples for the color warp, independent of model input."""
+    if not config.photos.precision(config.save_cross) or path.suffix.lower() not in {'.png', '.tif', '.tiff'}:
+        return load_work_image(path, config.target_height)
+    import cv2
+    from PIL import ImageCms
+    import io
+    with Image.open(path) as source:
+        orientation = source.getexif().get(274, 1)
+        profile = source.info.get('icc_profile')
+        if profile and 'srgb' not in ImageCms.getProfileDescription(
+                ImageCms.ImageCmsProfile(io.BytesIO(profile))).lower():
+            raise ValueError('16 Bit: sRGB erforderlich / sRGB required')
+        transparency = 'transparency' in source.info
+    pixels = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+    if pixels is None or pixels.dtype not in (np.uint8, np.uint16):
+        raise ValueError('8/16 Bit RGB')
+    if pixels.dtype == np.uint8:
+        return load_work_image(path, config.target_height)
+    if pixels.ndim == 2:
+        pixels = np.repeat(pixels[:, :, None], 3, axis=2)
+    if pixels.shape[2] not in (3, 4) or (transparency and pixels.shape[2] != 4):
+        raise ValueError('16 Bit RGB/RGBA')
+    rgb = pixels[:, :, 2::-1]
+    if pixels.shape[2] == 4:
+        alpha = pixels[:, :, 3:].astype(np.float32) / 65535
+        rgb = np.rint(rgb * alpha + 65535 * (1 - alpha)).astype(np.uint16)
+    # OpenCV's TIFF decoder applies TIFF orientation when reading scanlines.
+    if path.suffix.lower() == '.png':
+        transforms = {2: np.fliplr, 3: lambda a: np.rot90(a, 2), 4: np.flipud,
+                      5: lambda a: a.swapaxes(0, 1), 6: lambda a: np.rot90(a, -1),
+                      7: lambda a: a[::-1, ::-1].swapaxes(0, 1), 8: np.rot90}
+        if orientation in transforms:
+            rgb = transforms[orientation](rgb)
+    h, w = rgb.shape[:2]
+    target = config.target_height
+    if 0 < target < h:
+        rgb = cv2.resize(rgb, (max(1, round(w * (target / h))), target), interpolation=cv2.INTER_LANCZOS4)
+    return np.ascontiguousarray(rgb)

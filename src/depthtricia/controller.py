@@ -5,7 +5,8 @@ from pathlib import Path
 from .cache import cache_identity, cache_paths, load_depth, save_depth
 from .config import ProcessingConfig
 from .downloads import verify_model
-from .image_input import collect_images, load_work_image, make_item_key
+from .image_input import load_render_image, collect_images, load_work_image, make_item_key
+from .photo_profiles import check_paths
 from .metadata import copy_metadata_to_outputs
 from .model_catalog import FILES, missing_files, required_files
 from .models import ProcessingItem, ProgressEvent
@@ -64,9 +65,8 @@ class ProcessingController:
             key = make_item_key(source, input_path)
             identity = cache_identity(source, self.config, checkpoint)
             paths = cache_paths(directories["_temp"], key, identity)
-            item = ProcessingItem(source, key, directories["sbs"] / f"{key}{suffix}_sbs.jpg",
-                                  directories["anaglyph"] / f"{key}{suffix}_anaglyph.jpg",
-                                  cross_path=output_dir / "cross" / f"{key}{suffix}_cross.jpg" if self.config.save_cross else None,
+            targets = self.config.photos.paths(output_dir, key + suffix, self.config.save_cross)
+            item = ProcessingItem(source, key, *targets[:2], cross_path=targets[2],
                                   depth_png_path=output_dir / "depth_maps" / f"{key}{suffix}_depth.png"
                                   if self.config.save_depth_map else None)
             items.append(item)
@@ -74,6 +74,7 @@ class ProcessingController:
             if rebuild_depth or load_depth(*paths, identity) is None:
                 pending.append(item)
             self._emit("preparing", "progress.preparing", "Prüfe Tiefenkarten-Cache …", index, len(images), key)
+        check_paths(items, images)
         if pending:
             self._emit("model_loading", "progress.model_loading", "Lade Tiefenmodell …")
             session = DepthSession(self.config, device)
@@ -113,7 +114,7 @@ class ProcessingController:
                     depth = load_depth(*paths, identity)
                     if depth is None:
                         raise RuntimeError("Die zwischengespeicherte Tiefenkarte ist nicht gültig.")
-                    rgb = load_work_image(item.source_path, self.config.target_height)
+                    rgb = load_render_image(item.source_path, self.config)
                     left, right = stereo.render(rgb, depth)
                     self._check_cancelled()
                     def progress(step, fraction):

@@ -8,7 +8,7 @@ class ProcessingItem:
     source_path: Path
     key: str
     sbs_path: Path
-    anaglyph_path: Path
+    anaglyph_path: Path | None
     status: str = "offen"
     cross_path: Path | None = None
     depth_png_path: Path | None = None

@@ -25,10 +25,15 @@ class StereoSession:
 
     def render(self, rgb: np.ndarray, disparity: np.ndarray):
         import torch
-        x = torch.from_numpy(np.ascontiguousarray(rgb)).permute(2, 0, 1).float().div_(255).unsqueeze(0).to(self.device)
+        x = torch.from_numpy(np.ascontiguousarray(rgb)).permute(2, 0, 1).float().div_(float(np.iinfo(rgb.dtype).max)).unsqueeze(0).to(self.device)
         depth = torch.from_numpy(np.ascontiguousarray(disparity)).reshape(1, 1, *disparity.shape).to(self.device)
         with torch.inference_mode():
             left, right = self._infer_pair(x, depth)
+        if self.config.photos.precision(self.config.save_cross):
+            def rgb16(tensor):
+                return (tensor[0].permute(1, 2, 0).float().clamp(0, 1)
+                        .mul(65535).round().cpu().numpy().astype(np.uint16))
+            return rgb16(left), rgb16(right)
         def rgb8(tensor):
             return tensor[0].permute(1, 2, 0).clamp(0, 1).mul(255).round().to(torch.uint8).cpu().numpy()
         return rgb8(left), rgb8(right)
@@ -38,7 +43,7 @@ class StereoSession:
         strength, convergence = iw3_parameters(x.shape[-1], depth.shape[-2:],
                                               self.config.deviation_permille,
                                               self.config.window_position_percent)
-        enable_amp = self.device.type == "cuda"
+        enable_amp = self.device.type == "cuda" and not self.config.photos.precision(self.config.save_cross)
         if not self.config.window_back_permille:
             return self.model.infer(x, depth, divergence=strength, convergence=convergence,
                                     synthetic_view="both", inner_dilation=0, outer_dilation=0,

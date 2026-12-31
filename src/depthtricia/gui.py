@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from . import ui_standard as ui
+from .photo_profiles import Photos
+from .photo_dialog import PhotoDialog
 import queue
 import sys
 import threading
@@ -101,6 +103,7 @@ class DepthTriciaApp(ctk.CTk):
         expire_logs(self.app_dir)
         self.settings_path = settings_path or app_dir / "settings.json"
         self.settings = load_settings(self.settings_path)
+        self.photos = Photos.load(self.settings.get("photos"))
         self.translator = Translator(str(self.settings.get("language", "de")))
         self.tr = self.translator.tr
         self.depth_presets, self.active_preset, self.builtin_preset, profile = restore_presets(self.settings)
@@ -137,7 +140,7 @@ class DepthTriciaApp(ctk.CTk):
         self.use_depth_cache = ctk.BooleanVar(value=True)
         self.original_size = ctk.BooleanVar(value=bool(self.settings.get("original_size", False)))
         self.save_depth_map = ctk.BooleanVar(value=bool(self.settings.get("save_depth_map", False)))
-        self.append_settings_to_filename = ctk.BooleanVar(value=False)
+        self.append_settings_to_filename = ctk.BooleanVar(value=bool(self.settings.get("append_settings_to_filename", False)))
         self.gray_anaglyph = ctk.BooleanVar(value=bool(self.settings.get("gray_anaglyph", False)))
         self.save_cross = ctk.BooleanVar(value=bool(self.settings.get("save_cross", False)))
         self.deviation = ctk.DoubleVar(value=15)
@@ -202,6 +205,7 @@ class DepthTriciaApp(ctk.CTk):
             self.input_file_button,
             self.input_folder_button,
             self.output_button,
+            self.photos_button,
             self.defaults_button,
             self.clear_temp_button,
         ):
@@ -215,12 +219,8 @@ class DepthTriciaApp(ctk.CTk):
 
         for checkbox in (
             self.input_subfolder_check,
-            self.gray_anaglyph_check,
-            self.save_cross_check,
             self.use_depth_cache_check,
-            self.append_settings_check,
             self.original_size_check,
-            self.save_depth_map_check,
         ):
             self._set_checkbox_enabled(checkbox, not running)
 
@@ -498,25 +498,15 @@ class DepthTriciaApp(ctk.CTk):
             command=self.choose_output_folder,
         )
         self.output_button.grid(row=0, column=1, sticky="e")
-        self.gray_anaglyph_check = _checkbox(
-            parent, text=self.tr("option.gray_anaglyph"), variable=self.gray_anaglyph, command=self._save_paths
-        )
-        self.gray_anaglyph_check.grid(row=11, column=0, sticky="w", padx=ui.INSET, pady=(0, ui.GAP_CONTROL))
-        self.save_cross_check = _checkbox(
-            parent, text=self.tr("option.save_cross"), variable=self.save_cross,
-            command=self._save_paths,
-        )
-        self.save_cross_check.grid(row=12, column=0, sticky="w", padx=ui.INSET, pady=(0, ui.GAP_CONTROL))
-        self.save_depth_map_check = _checkbox(
-            parent, text=self.tr("option.save_depth_map"), variable=self.save_depth_map,
-            command=self._save_paths,
-        )
-        self.save_depth_map_check.grid(row=13, column=0, sticky="w", padx=ui.INSET, pady=(0, ui.GAP_CONTROL))
         self.original_size_check = _checkbox(
             parent, text=self.tr("option.original_size"), variable=self.original_size,
             command=self._save_paths,
         )
         self.original_size_check.grid(row=10, column=0, sticky="w", padx=ui.INSET, pady=(0, ui.GAP_CONTROL))
+        self.photos_button = ui_widgets.CTkButton(
+            parent, text="Output options …" if self.translator.locale == "en" else "Ausgabeoptionen …",
+            command=self._open_photos)
+        self.photos_button.grid(row=11, column=0, sticky="ew", padx=ui.INSET, pady=(0, ui.GAP_CONTROL))
         self._separator(parent, 14, pady=(ui.GAP_CONTROL, ui.GAP_LABEL))
         self._section_title(parent, "section.options", 15).grid_configure(pady=(ui.GAP_CONTROL, ui.GAP_CONTROL))
         self.use_depth_cache_check = _checkbox(
@@ -525,14 +515,21 @@ class DepthTriciaApp(ctk.CTk):
         self.use_depth_cache_check.grid(
             row=16, column=0, sticky="w", padx=ui.INSET, pady=(0, ui.GAP_CONTROL)
         )
-        self.append_settings_check = _checkbox(
-            parent, text=self.tr("option.append_settings"),
-            variable=self.append_settings_to_filename,
-        )
-        self.append_settings_check.grid(
-            row=17, column=0, sticky="w", padx=ui.INSET, pady=(0, ui.GAP_CONTROL)
-        )
 
+    def _open_photos(self):
+        if self.is_running:
+            return
+        variables = dict(gray=self.gray_anaglyph, cross=self.save_cross, depth=self.save_depth_map,
+                         append=self.append_settings_to_filename)
+
+        def accept(photos, values, wiggle):
+            self.photos = photos
+            for name, var in variables.items():
+                var.set(values[name])
+            self._save_paths()
+
+        return PhotoDialog(self, self.translator.locale, self.photos,
+                           {k: v.get() for k, v in variables.items()}, accept)
 
     def _build_stereo_card(self, parent) -> None:
         self._section_title(parent, "section.stereo", 0)
@@ -741,6 +738,8 @@ class DepthTriciaApp(ctk.CTk):
                 "active_preset": self.active_preset,
                 "builtin_preset": self.builtin_preset,
                 "original_size": bool(self.original_size.get()),
+                "photos": self.photos.dump(),
+                "append_settings_to_filename": bool(self.append_settings_to_filename.get()),
                 "save_depth_map": bool(self.save_depth_map.get()),
                 "save_cross": bool(self.save_cross.get()),
                 "gray_anaglyph": bool(self.gray_anaglyph.get()),
@@ -924,6 +923,7 @@ class DepthTriciaApp(ctk.CTk):
         self.float_top.set(0)
         self.float_bottom.set(0)
         self.float_lr_symmetric.set(True)
+        self.photos = Photos()
         self.gray_anaglyph.set(False)
         self.save_cross.set(False)
         self.append_settings_to_filename.set(False)
@@ -984,6 +984,7 @@ class DepthTriciaApp(ctk.CTk):
             float_right_permille=round(float(self.float_right.get())),
             float_top_permille=round(float(self.float_top.get())),
             float_bottom_permille=round(float(self.float_bottom.get())),
+            photos=self.photos,
             gray_anaglyph=bool(self.gray_anaglyph.get()),
             save_cross=bool(self.save_cross.get()),
             append_settings_to_filename=bool(self.append_settings_to_filename.get()),

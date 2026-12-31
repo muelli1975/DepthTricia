@@ -78,7 +78,7 @@ def check_actions(app, directory, locale):
               if hasattr(w, "_fg_color") and w.cget("fg_color") == PANEL]
     assert len(panels) == 3, panels
     assert all(w.cget("corner_radius") == RADIUS_PANEL == 0 for w in panels)
-    checks = app.save_depth_map_check, app.save_cross_check, app.original_size_check
+    checks = app.use_depth_cache_check, app.input_subfolder_check, app.original_size_check
     selected = [w.get() for w in checks]
     for running in (False, True, False):
         app._set_processing_controls(running)
@@ -173,12 +173,12 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 app.update()
                 check_actions(app, Path(folder), locale)
                 app._set_processing_controls(True)
-                for widget in (app.preset_menu, app.original_size_check, app.save_depth_map_check, app.save_cross_check, app.gray_anaglyph_check):
+                for widget in (app.preset_menu, app.original_size_check, app.photos_button, app.input_subfolder_check, app.use_depth_cache_check):
                     assert widget.cget('state') == 'disabled', 'Processing controls are not locked'
                 from .theme import TEXT_DISABLED
                 assert app.preset_menu.cget('text_color_disabled') == TEXT_DISABLED
                 assert app.language_menu.cget('text_color_disabled') == TEXT_DISABLED
-                for box in (app.original_size_check, app.save_depth_map_check):
+                for box in (app.original_size_check, app.use_depth_cache_check):
                     assert box.cget("state") == "disabled"
                     expected = "#444444" if box.get() else "#202020"
                     assert box._canvas.itemcget("inner_parts", "fill").lower() == expected
@@ -324,6 +324,21 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 assert app.preset_menu.cget('width') == 220
                 app.original_size.set(True)
                 app.save_depth_map.set(True)
+                dialog = app._open_photos()
+                dialog.sbs.set(dialog.labels['png16'])
+                dialog.ana_box.invoke()
+                dialog.cross_box.invoke()
+                dialog.apply_button.invoke()
+                assert app.photos.sbs == 'png16' and not app.photos.enabled
+                dialog = app._open_photos()
+                dialog.reset_button.invoke()
+                dialog.cancel_button.invoke()
+                assert app.photos.sbs == 'png16' and not app.photos.enabled
+                dialog = app._open_photos()
+                dialog.reset_button.invoke()
+                dialog.apply_button.invoke()
+                assert app.photos.sbs == 'jpg95' and app.photos.enabled and not app.save_cross.get()
+                app.save_depth_map.set(True)
                 app.save_cross.set(True)
                 app.gray_anaglyph.set(True)
                 app._save_paths()
@@ -364,9 +379,9 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         assert app.start_button.winfo_rooty()==y
                         canvas.yview_moveto(0)
                         app.update()
-                    assert app.original_size_check.winfo_rootx() == app.save_depth_map_check.winfo_rootx(), 'Output options must align on the left'
-                    assert app.original_size_check.winfo_rooty() + app.original_size_check.winfo_height() < app.save_depth_map_check.winfo_rooty(), 'Output options must be stacked'
-                    for widget in (app.preset_menu, app.language_menu, app.original_size_check, app.save_depth_map_check, app.defaults_button, app.clear_temp_button):
+                    assert app.original_size_check.winfo_rootx() == app.photos_button.winfo_rootx(), 'Output options must align on the left'
+                    assert app.original_size_check.winfo_rooty() + app.original_size_check.winfo_height() < app.photos_button.winfo_rooty(), 'Output options must be stacked'
+                    for widget in (app.preset_menu, app.language_menu, app.original_size_check, app.photos_button, app.defaults_button, app.clear_temp_button):
                         assert widget.winfo_rootx() >= app.winfo_rootx(), 'Control clipped on the left'
                         assert widget.winfo_rootx() + widget.winfo_width() <= app.winfo_rootx() + app.winfo_width(), 'Control clipped on the right'
                     if geometry == '1280x880':

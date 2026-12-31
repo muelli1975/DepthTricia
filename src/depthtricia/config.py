@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
+from .photo_profiles import Photos
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class ProcessingConfig:
     jpeg_quality_anaglyph: int = 90
     copy_metadata: bool = True
     save_depth_map: bool = False
+    photos: Photos = Photos()
 
     @property
     def models_dir(self) -> Path:

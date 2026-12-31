@@ -1,4 +1,6 @@
 import time
+import numpy as np
+from .photo_profiles import eight, write_photo
 from .anaglyph import make_anaglyph
 from .floating_window import apply_floating_window
 from .output_writer import save_anaglyph_jpeg, save_cross_jpeg, save_sbs_jpeg
@@ -9,13 +11,28 @@ def write_outputs(left, right, item, config, progress):
                                       config.float_right_permille, config.float_top_permille,
                                       config.float_bottom_permille)
     progress("save_sbs", 0.60)
-    save_sbs_jpeg(left, right, item.sbs_path, config.jpeg_quality_sbs)
+    photos = config.photos
+    if photos.sbs == "jpg95":
+        save_sbs_jpeg(eight(left), eight(right), item.sbs_path, config.jpeg_quality_sbs)
+    else:
+        write_photo(item.sbs_path, np.concatenate((left, right), axis=1), photos.sbs)
     if item.cross_path is not None:
-        save_cross_jpeg(left, right, item.cross_path)
-    progress("anaglyph", 0.72)
-    start = time.perf_counter()
-    anaglyph = make_anaglyph(left, right, gray=config.gray_anaglyph)
-    seconds = time.perf_counter() - start
-    progress("save_anaglyph", 0.90)
-    save_anaglyph_jpeg(anaglyph, item.anaglyph_path, config.jpeg_quality_anaglyph)
-    return seconds
+        if photos.cross == "jpg90":
+            save_cross_jpeg(eight(left), eight(right), item.cross_path)
+        else:
+            write_photo(item.cross_path, np.concatenate((right, left), axis=1), photos.cross)
+    anaglyph_seconds = 0.0
+    if item.anaglyph_path is not None and photos.enabled:
+        progress("anaglyph", 0.72)
+        start = time.perf_counter()
+        if not photos.anaglyph.endswith("16"):
+            left, right = eight(left), eight(right)
+        anaglyph = make_anaglyph(left, right, gray=config.gray_anaglyph)
+        anaglyph_seconds = time.perf_counter() - start
+        progress("save_anaglyph", 0.90)
+        if photos.anaglyph == "jpg90":
+            save_anaglyph_jpeg(anaglyph, item.anaglyph_path, config.jpeg_quality_anaglyph)
+        else:
+            write_photo(item.anaglyph_path, anaglyph, photos.anaglyph)
+        del anaglyph
+    return anaglyph_seconds
