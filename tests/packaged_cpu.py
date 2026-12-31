@@ -1,5 +1,6 @@
 """Stage only the published, manifest-pinned dependencies in the CI workspace."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -29,8 +30,12 @@ for item in data["files"]:
     assert path.stat().st_size == item["size"] and source.digest(path) == "sha256:"+item["sha256"]
 report = Path("ui-results/packaged-cpu.json").resolve()
 assert not report.exists()
-process = subprocess.run([exe, "--smoke-test", report], cwd=root,timeout=600)
+process = subprocess.run([exe, "--smoke-test", report], cwd=root,timeout=600,
+                         env={k:v for k,v in os.environ.items() if k not in ("GH_TOKEN","GITHUB_TOKEN")})
 result = json.loads(report.read_text(encoding="utf-8"))
 print(json.dumps(result,indent=2))
 assert process.returncode == 0 and result["ok"] and result["da2_inference"] and result["cache_pixels_equal"]
+batch = result["batch"]
+assert batch["da3_inference"] and batch["da2_preserved"]
+assert (batch["cancelled_after"], batch["resumed"], batch["unreadable"]) == (1, 2, 1)
 assert source.digest(exe) == "sha256:"+expected["exe_sha256"]

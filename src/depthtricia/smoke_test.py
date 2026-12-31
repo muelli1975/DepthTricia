@@ -5,6 +5,61 @@ import socket
 import tempfile
 
 
+def _batch_check(config, folder, source, pixels, baseline):
+    """Cancel a real inference queue and reuse only the completed cache entry."""
+    from dataclasses import replace
+    from .controller import ProcessingController, ProcessingCancelled
+    from PIL import Image
+
+    inputs = folder / "batch"
+    output = inputs / "results"
+    inputs.mkdir()
+    first, broken, last = [inputs / name for name in ("scene.jpg", "test.jpg", "view.jpg")]
+    first.write_bytes(source.read_bytes())
+    broken.write_bytes(b"invalid JPEG")
+    with Image.open(source) as image:
+        image.transpose(Image.Transpose.FLIP_LEFT_RIGHT).save(last, exif=image.getexif())
+    originals = {path:path.read_bytes() for path in (first, broken, last)}
+    events = []
+    def stop():
+        return bool(events) and events[-1].stage=="inference_done"
+
+    try:
+        ProcessingController(config,events.append,stop).run(inputs,output,recursive=True)
+    except ProcessingCancelled:
+        assert stop() and events[-1].item_key=="scene"
+    else:
+        raise AssertionError("Depth queue did not stop after the first depth map")
+    assert len(list((output/"_temp").glob("*.npy")))==1
+    assert not list(output.rglob("*.jpg")) and not list(output.rglob("*.png"))
+    events.clear()
+    items = ProcessingController(config,events.append).run(inputs,output,recursive=True)
+    assert [item.status for item in items]==["ok","fehler_inferenz","ok"], events
+    assert [e.item_key for e in events if e.stage=="inference"]==["test","view"]
+    assert [e.item_key for e in events if e.stage=="item_error"]==["test"]
+    assert [e.item_key for e in events if e.stage=="rendering_done"]==["scene","view"]
+    assert events[-1].stage=="finished" and (events[-1].current,events[-1].total)==(2,3)
+    assert not any(e.stage=="item_warning" for e in events)
+    assert pixels(items[0])==baseline and len(pixels(items[2]))==4
+    assert len(list(output.rglob("*.jpg")))==6 and len(list(output.rglob("*.png")))==2
+    assert not list(output.rglob("*.partial.*"))
+    assert all(p.read_bytes()==before for p,before in originals.items())
+
+    # Use the same input and output tree to catch accidental DA2 cache reuse.
+    events.clear()
+    other = replace(config,model_id="da3")
+    result, = ProcessingController(other,events.append).run(first,output)
+    assert result.status=="ok" and sum(e.stage=="inference_done" for e in events)==1, events
+    assert not any(e.stage in ("item_error","item_warning","inference_skipped") for e in events)
+    assert result.sbs_path!=items[0].sbs_path and pixels(items[0])==baseline
+    maps, sbs, anaglyph, cross = pixels(result)
+    assert sbs[2]==cross[2]==(384,128) and anaglyph[2]==(192,128)
+    assert all(row[4]=="DepthTricia smoke test" for row in (sbs,anaglyph,cross))
+    assert maps[3]!=baseline[0][3] and len(list((output/"_temp").glob("*.npy")))==3
+    return dict(cancelled_after=1, resumed=2, unreadable=1, da3_depth_size=maps[2],
+                da3_resolution=other.preset.resolution, da3_inference=True, da2_preserved=True)
+
+
 def run(app_dir: Path) -> dict:
     def offline(*args, **kwargs):
         raise RuntimeError("Unexpected network connection during packaged smoke test")
@@ -129,6 +184,7 @@ def run(app_dir: Path) -> dict:
                 raise RuntimeError('Cached depth PNG was not exported')
             if pixels(items[0]) != original:
                 raise RuntimeError('Cached rendering changed pixels, dimensions, filenames or author')
+            batch_report = _batch_check(config, temporary, source, pixels, original)
         # Real shipped checkpoints, float ramps, landscape and portrait.
         from dataclasses import replace
         from .stereo_backend import StereoSession
@@ -162,7 +218,7 @@ def run(app_dir: Path) -> dict:
             inference_device="cpu", gui=True, presets=True, preset_model_device=True, gui_layout=gui_report, da3_configuration=True,
             da3_parameters=da3_parameters, depthpro_import=True, depthpro_weights=True, depthpro_native=True, da2_inference=True,
             stereo_inpainting=True, outputs=True, cross_view=True, depth_png=True, original_size=True,
-            model_filename=True, metadata=True, cache=True, cache_pixels_equal=True, offline=True,
+            model_filename=True, metadata=True, cache=True, cache_pixels_equal=True, offline=True, batch=batch_report,
             window_backshift=True, backshift_checks=backshift_checks)
     finally:
         socket.socket.connect, socket.create_connection = original_connect, original_create
