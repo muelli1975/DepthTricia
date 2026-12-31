@@ -12,6 +12,7 @@ SUPPORTED_EXTENSIONS = {
     ".jpeg",
     ".png",
     ".webp",
+    ".avif",
     ".tif",
     ".tiff",
     ".bmp",
@@ -85,6 +86,10 @@ def load_work_image(
     EXIF-Brennweiten werden hier bewusst nicht gelesen.
     """
     with Image.open(path) as source:
+        if source.format in ('AVIF', 'WEBP', 'GIF', 'PNG') and getattr(source, 'n_frames', 1) != 1:
+            raise ValueError('Ein Einzelbild wählen. / Select a still image.')
+        if source.mode.startswith('I;16'):
+            source = source.convert('I').point(lambda value: value * (1.0 / 257) + 0.5).convert('L')
         image = ImageOps.exif_transpose(source)
         if has_transparency(image):
             image = image.convert("RGBA")
@@ -115,6 +120,8 @@ def load_render_image(path, config):
     from PIL import ImageCms
     import io
     with Image.open(path) as source:
+        if source.format in ('AVIF', 'WEBP', 'GIF', 'PNG') and getattr(source, 'n_frames', 1) != 1:
+            raise ValueError('Ein Einzelbild wählen. / Select a still image.')
         orientation = source.getexif().get(274, 1)
         profile = source.info.get('icc_profile')
         if profile and 'srgb' not in ImageCms.getProfileDescription(
