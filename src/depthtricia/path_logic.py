@@ -59,3 +59,21 @@ def clear_temporary_files(temp_dir: Path) -> None:
         temp_dir.unlink()
     elif temp_dir.exists():
         shutil.rmtree(temp_dir)
+
+
+def expire_logs(folder):
+    """Remove only this application's stale diagnostics, never follow links."""
+    import time
+    try:
+        if folder.is_symlink() or getattr(folder, "is_junction", lambda: False)():
+            return
+        cutoff = time.time() - 86400
+        for path in (folder / name for name in ('depthtricia_error.log',)):
+            try:
+                if path.is_file() and not path.is_symlink() and path.stat().st_mtime < cutoff:
+                    path.unlink()
+            except OSError:
+                continue
+    except OSError:
+        # Cleanup must not prevent startup on read-only or disconnected storage.
+        return
