@@ -1,5 +1,7 @@
 # DepthTricia 1.0
 
+[Bedienungsanleitung](docs/portable/README_DE.md)
+
 [Downloads und SHA-256](https://github.com/muelli1975/DepthTricia/releases/tag/v1.0) · [English](README.md)
 
 DepthTricia ist ein lokales Windows-Programm, das einzelne 2D-Fotos oder Bildordner in Stereo-3D umwandelt. Aus jedem Foto entstehen ein paralleles Side-by-Side-Stereobild (SBS) und eine Farb- oder Graustufen-Anaglyphe.

@@ -27,7 +27,7 @@ def prepare(include_da3=True):
     for folder in ['assets', 'licenses', 'third_party']:
         shutil.copytree(ROOT / folder, application / folder, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('.git', '__pycache__', '*.pyc'))
-    for name in ['README.md', 'README_DE.md', 'LICENSE.txt', 'THIRD_PARTY.md', 'DEVELOPMENT.md']:
+    for name in ['THIRD_PARTY.md']:
         shutil.copyfile(ROOT / name, application / name)
     if not (ROOT / 'tools/exiftool.exe').is_file():
         raise RuntimeError('ExifTool is missing. Run scripts/prepare_tools.py.')
@@ -59,6 +59,8 @@ def prepare(include_da3=True):
     (application / 'BUILD_INFO.json').write_text(json.dumps(info, indent=2), encoding='utf-8')
     from runtime_chunks import split_runtime
     split_runtime(application, include_depthpro=True)
+    from portable_layout import install
+    install(application)
     return application
 
 
