@@ -1,33 +1,35 @@
-"""Use current digests of the existing release after any in-place patch builds."""
-import json,os,subprocess,sys
+"""Only prepare the pinned runtime in a fresh CI workspace."""
+import json
+import os
 from pathlib import Path
-plan=json.loads(Path('.github/dialog-update.json').read_text('utf-8'))
-repo=os.environ['GITHUB_REPOSITORY']
-assert repo.lower()==plan['repository'].lower()
-release=json.loads(subprocess.check_output(['gh','api',f"repos/{repo}/releases/tags/{plan['tag']}"]))
-assert not release['draft'] and release['tag_name']==plan['tag']
-digests={item['name']:item.get('digest') for item in release['assets']}
-for name in plan['assets']:
-    if name.endswith('.zip') and name in digests:
-        digest=digests[name]
-        assert digest and digest.startswith('sha256:') and len(digest)==71,name
-        plan['assets'][name]=digest
-        print('Current release SHA-256',name,digest,flush=True)
-app=sys.argv[1]
-if app=='Wigglinde':
-    sys.path.insert(0,'tools')
-    import prepare_title_bar_release as r
-    r.download(plan,'Wigglinde_1.1_Windows_x64.zip',False)
-elif app=='DepthTricia':
-    sys.path.insert(0,'scripts')
-    import prepare_title_bar_release as r
-    r.extract(r.download(plan,r.SOURCE_ARCHIVE),r.PORTABLE.parent)
-elif app=='SplatTricia':
-    sys.path.insert(0,'scripts')
-    import assemble_preview as r
-    r.BASE_PACKAGES={name:digest.removeprefix('sha256:') for name,digest in plan['assets'].items() if name.endswith('.zip')}
-    r.assemble(Path('base'),Path('portable'),stable=True)
-    file=Path('portable/SplatTricia/INSTALLATION.txt')
-    file.write_text('SplatTricia 1.2 · Windows-Testversion / Windows test build\n\nDieses Testpaket komplett entpacken und SplatTricia.exe starten.\nExtract this complete test archive and run SplatTricia.exe.\n',encoding='utf-8')
-else:
-    raise ValueError(app)
+import sys
+import hashlib
+import shutil
+import subprocess
+import zipfile
+
+APP = "DepthTricia"
+TAG = "v1.0"
+if sys.argv[1:] != [APP] or os.environ["GITHUB_REPOSITORY"].lower() != "muelli1975/depthtricia":
+    raise ValueError("Unexpected application")
+
+archive = Path("DepthTricia_1.0.zip")
+expected = "5197c9c53e18ca9c969236a99a45cd2b7267d2dd0bfb1b81bfcad6aa8b931ad4"
+subprocess.run(["gh", "release", "download", TAG, "--repo", os.environ["GITHUB_REPOSITORY"],
+                "--pattern", archive.name], check=True)
+with archive.open("rb") as stream:
+    if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+        raise ValueError("Unverified runtime")
+stage = Path("portable")
+stage.mkdir()
+with zipfile.ZipFile(archive) as package:
+    for info in package.infolist():
+        parts = Path(info.filename.replace(chr(92), "/")).parts
+        if not parts or parts[0] != APP or ".." in parts or ":" in info.filename:
+            raise ValueError(info.filename)
+        if info.is_dir() or parts[1:2] == ("source",):
+            continue
+        target = stage.joinpath(*parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with package.open(info) as source, target.open("xb") as dest:
+            shutil.copyfileobj(source, dest, 4 * 1024 * 1024)

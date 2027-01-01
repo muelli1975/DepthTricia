@@ -173,6 +173,7 @@ class DepthTriciaApp(ctk.CTk):
         self.deiconify()
         self.update()
         self.update_idletasks()
+        ui.fit_initial_position(self)
         self.attributes("-alpha", 1.0)
 
     def _build_layout(self) -> None:

@@ -1,6 +1,6 @@
 # DepthTricia
 
-Read DESIGN_STANDARD_STEREOTOOLS.txt before changing the inherited GUI.
+Read GUI_STANDARD.md before changing the inherited GUI.
 The user's DepthTricia decisions override SplatTricia-specific SHARP rules:
 15 permille default, DA2 Small / DA3 Mono Large / Depth Pro, edge fix 2/1,
 1218 default for Depth Anything, mlbw_l2_inpaint + light_inpaint_v1.
