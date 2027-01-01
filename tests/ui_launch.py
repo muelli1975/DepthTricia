@@ -32,9 +32,12 @@ def first_tab(h, bounds, result):
     result['tab_capture'] = 'window' if clipped else 'desktop'
     if clipped:
         rect = W.RECT()
-        assert u.GetWindowRect(h, c.byref(rect))
-        assert before.size == (rect.right - rect.left, rect.bottom - rect.top), before.size
-        assert before.convert('L').getextrema()[0] != before.convert('L').getextrema()[1]
+        origin = W.POINT()
+        # Pillow captures the HWND client, without the caption or resize frame.
+        assert u.GetClientRect(h, c.byref(rect)) and u.ClientToScreen(h, c.byref(origin))
+        assert before.size == (rect.right, rect.bottom), (before.size, rect.right, rect.bottom)
+        low, high = before.convert('L').getextrema()
+        assert low != high, 'Empty window capture'
         assert ImageChops.difference(before, snapshot()).getbbox() is None, 'Unstable capture'
     start=time.monotonic()
     u.keybd_event(9,0,0,0)
@@ -48,7 +51,7 @@ def first_tab(h, bounds, result):
             result['tab_change'] = delta.getbbox()
             if clipped:
                 x, y, r, b = delta.getbbox()
-                result['tab_screen'] = [rect.left+x, rect.top+y, rect.left+r, rect.top+b]
+                result['tab_screen'] = [origin.x+x, origin.y+y, origin.x+r, origin.y+b]
             return round(time.monotonic()-start,3)
         time.sleep(.015)
     return None
