@@ -33,7 +33,7 @@ jobs:
     - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
       with:
         persist-credentials: false
-    - uses: muelli1975/StereoFine/.github/actions/early-start@7d2c31e1e12aaad18b25c3b42ba96614c2981fbe
+    - uses: muelli1975/StereoFine/.github/actions/early-start@b6ecbdaff1c64b676f6b852fdeeb69484252892c
       with:
         token: ${{ github.token }}
   navigation:
@@ -151,6 +151,7 @@ jobs:
         persist-credentials: false
     - run: python3 tests/test_portable_layout.py -v
     - run: python3 tests/test_ui_actions.py -v
+    - run: python3 tests/test_ui_evidence.py -v
     - run: python3 tests/test_log_retention.py -v
     - uses: actions/setup-python@v6
       with:
