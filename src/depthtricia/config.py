@@ -66,8 +66,6 @@ class ProcessingConfig:
     gray_anaglyph: bool = False
     save_cross: bool = False
     append_settings_to_filename: bool = False
-    jpeg_quality_sbs: int = 95
-    jpeg_quality_anaglyph: int = 90
     copy_metadata: bool = True
     save_depth_map: bool = False
     photos: Photos = Photos()
@@ -99,5 +97,3 @@ class ProcessingConfig:
             raise ValueError("Oben und unten können nicht gleichzeitig aktiv sein.")
         if (self.float_top_permille or self.float_bottom_permille) and (self.float_left_permille or self.float_right_permille):
             raise ValueError("Seitliche und kippende Vorhänge können nicht kombiniert werden.")
-        if not all(1 <= q <= 100 for q in (self.jpeg_quality_sbs, self.jpeg_quality_anaglyph)):
-            raise ValueError("Ungültige JPEG-Qualität.")

@@ -12,13 +12,13 @@ def write_outputs(left, right, item, config, progress):
                                       config.float_bottom_permille)
     progress("save_sbs", 0.60)
     photos = config.photos
-    if photos.sbs == "jpg95":
-        save_sbs_jpeg(eight(left), eight(right), item.sbs_path, config.jpeg_quality_sbs)
+    if photos.sbs.startswith("jpg"):
+        save_sbs_jpeg(eight(left), eight(right), item.sbs_path, int(photos.sbs[3:]))
     else:
         write_photo(item.sbs_path, np.concatenate((left, right), axis=1), photos.sbs)
     if item.cross_path is not None:
-        if photos.cross == "jpg90":
-            save_cross_jpeg(eight(left), eight(right), item.cross_path)
+        if photos.cross.startswith("jpg"):
+            save_cross_jpeg(eight(left), eight(right), item.cross_path, int(photos.cross[3:]))
         else:
             write_photo(item.cross_path, np.concatenate((right, left), axis=1), photos.cross)
     anaglyph_seconds = 0.0
@@ -30,8 +30,8 @@ def write_outputs(left, right, item, config, progress):
         anaglyph = make_anaglyph(left, right, gray=config.gray_anaglyph)
         anaglyph_seconds = time.perf_counter() - start
         progress("save_anaglyph", 0.90)
-        if photos.anaglyph == "jpg90":
-            save_anaglyph_jpeg(anaglyph, item.anaglyph_path, config.jpeg_quality_anaglyph)
+        if photos.anaglyph.startswith("jpg"):
+            save_anaglyph_jpeg(anaglyph, item.anaglyph_path, int(photos.anaglyph[3:]))
         else:
             write_photo(item.anaglyph_path, anaglyph, photos.anaglyph)
         del anaglyph
