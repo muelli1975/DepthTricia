@@ -33,3 +33,6 @@ with zipfile.ZipFile(archive) as package:
         target.parent.mkdir(parents=True, exist_ok=True)
         with package.open(info) as source, target.open("xb") as dest:
             shutil.copyfileobj(source, dest, 4 * 1024 * 1024)
+
+# Use the same current ICO for Tk and the newly frozen executable.
+shutil.copy2("assets/depthtricia.ico", stage / APP / "assets/depthtricia.ico")
