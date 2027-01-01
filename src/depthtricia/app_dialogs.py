@@ -26,7 +26,7 @@ def configure_dialog_styles(window):
                     arrowcolor=TEXT, gripcount=0)
 
 
-class ActionDialog(simpledialog.Dialog):
+class ActionDialog(ui.DialogPlacement, simpledialog.Dialog):
     def __init__(self, parent, title, message, action, cancel=None, *, entry=False, symbol=''):
         self.message = message
         self.action_text = action

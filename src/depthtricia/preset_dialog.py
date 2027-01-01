@@ -81,6 +81,7 @@ class PresetDialog(ctk.CTkToplevel):
         self.bind("<Escape>", lambda event: self.destroy())
 
         self.update_idletasks()
+        ui.place_dialog(self, 'preset')
         self.attributes("-alpha", 1)
         self.name_entry.focus_set()
 

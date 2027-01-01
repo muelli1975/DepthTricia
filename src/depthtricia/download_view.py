@@ -177,7 +177,7 @@ def refresh_download_caption(window):
     window.bind('<Destroy>', cancel, add='+')
 
 
-class DownloadDialog(simpledialog.Dialog):
+class DownloadDialog(ui.DialogPlacement, simpledialog.Dialog):
     def __init__(self, parent, rows, language, note=''):
         self.rows = rows
         self.language = language

@@ -109,12 +109,8 @@ class PhotoDialog(ctk.CTkToplevel):
         self.fill(photos, flags['gray'])
         self.update_idletasks()
         w, h = self.winfo_reqwidth(), self.winfo_reqheight()
-        cx = owner.winfo_rootx() + owner.winfo_width() // 2
-        cy = owner.winfo_rooty() + owner.winfo_height() // 2
-        x, y = getattr(owner, '_photo_position', (cx - w // 2, cy - h // 2))
-        left, top, right, bottom = ui.hint_area(self, x + w // 2, y + h // 2)
-        x, y = max(left, min(x, right - w - 12)), max(top, min(y, bottom - h - 40))
-        tk.Wm.geometry(self, f'{w}x{h}+{x}+{y}')
+        tk.Wm.geometry(self, f'{w}x{h}')
+        ui.place_dialog(self, 'photo', (w, h))
         self.update_idletasks()
         self.attributes('-alpha', 1)
         self.grab_set()
@@ -186,5 +182,4 @@ class PhotoDialog(ctk.CTkToplevel):
         super().destroy()
 
     def cancel(self):
-        self.master._photo_position = (self.winfo_x(), self.winfo_y())
         self.destroy()
