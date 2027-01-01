@@ -12,5 +12,68 @@
     0.718
   ],
   "mode": "probe",
-  "workflow_commit": "15d958f0278411c70f177e196bf5ebb3fb2358c7"
+  "workflow_commit": "15d958f0278411c70f177e196bf5ebb3fb2358c7",
+  "regular_timing_run": {
+    "commit": "c4de8c72d1605abe1fbbadc796481ef1ecb76c14",
+    "archive_sha256": "85ffc98924d5e9e1bd17fb1cf709b403ffef9e3f19667ecedcea4a370cf40802",
+    "exe_sha256": "6071539dba9a09e2bd14cb3a9eb48dd17683d6ef1a473e8a1b722468ae8e93f2",
+    "first": 1.156,
+    "workflow_job": "https://github.com/muelli1975/DepthTricia/actions/runs/53194788739/job/164728180407"
+  },
+  "medians": {
+    "DepthTricia/1.1/Windows_x64/regular/normal/144-96-120/144/0": {
+      "seconds": 0.922,
+      "samples": [
+        0.922,
+        1.203,
+        0.922
+      ],
+      "evidence": "https://github.com/muelli1975/DepthTricia/actions/runs/53194788739/job/164728180407"
+    },
+    "DepthTricia/1.1/Windows_x64/regular/normal/144-96-120/144/1": {
+      "seconds": 0.906,
+      "samples": [
+        0.89,
+        0.953,
+        0.906
+      ],
+      "evidence": "https://github.com/muelli1975/DepthTricia/actions/runs/53194788739/job/164728180407"
+    },
+    "DepthTricia/1.1/Windows_x64/regular/normal/144-96-120/96/0": {
+      "seconds": 0.953,
+      "samples": [
+        0.953,
+        1.031,
+        0.921
+      ],
+      "evidence": "https://github.com/muelli1975/DepthTricia/actions/runs/53194788739/job/164728180407"
+    },
+    "DepthTricia/1.1/Windows_x64/regular/normal/144-96-120/96/1": {
+      "seconds": 0.953,
+      "samples": [
+        0.953,
+        1.375,
+        0.922
+      ],
+      "evidence": "https://github.com/muelli1975/DepthTricia/actions/runs/53194788739/job/164728180407"
+    },
+    "DepthTricia/1.1/Windows_x64/regular/normal/144-96-120/120/0": {
+      "seconds": 0.953,
+      "samples": [
+        0.953,
+        1.0,
+        0.938
+      ],
+      "evidence": "https://github.com/muelli1975/DepthTricia/actions/runs/53194788739/job/164728180407"
+    },
+    "DepthTricia/1.1/Windows_x64/regular/normal/144-96-120/120/1": {
+      "seconds": 0.922,
+      "samples": [
+        0.922,
+        0.906,
+        0.922
+      ],
+      "evidence": "https://github.com/muelli1975/DepthTricia/actions/runs/53194788739/job/164728180407"
+    }
+  }
 }
