@@ -1,4 +1,5 @@
 {
+  "error.still_image": "Select a still image.",
   "app.subtitle": "2D photos to stereo 3D using depth maps",
   "section.input": "Input",
   "section.output": "Output",
