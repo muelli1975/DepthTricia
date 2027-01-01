@@ -169,6 +169,11 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
             settings = Path(folder) / 'settings.json'
             settings.write_text('{"language": "' + locale + '"}')
             app = DepthTriciaApp(app_dir, settings_path=settings)
+            callback_errors = []
+            def record_error(exc_type, error, trace):
+                import traceback
+                callback_errors.append(''.join(traceback.format_exception(exc_type, error, trace)))
+            app.report_callback_exception = record_error
             try:
                 app.update()
                 if locale == "de":
@@ -272,8 +277,18 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                         unchanged = app.current_profile(), dict(app.depth_presets)
                         dialog.name_entry.insert(0, "Uncommitted")
                         assert dialog.name.get().startswith("Uncommitted")
+                        # A rapid reopen must not dispatch the previous dialog's
+                        # title-bar callbacks into another widget's focus command.
+                        obsolete = {dialog.after(60000, lambda: None),
+                                    dialog.model_menu.after(60000, lambda: None)}
+                        independent = app.after(60000, lambda: None)
                         dialog.name_entry._entry.event_generate("<Escape>")
                         check_focus(menu)
+                        timers = set(app.tk.splitlist(app.tk.call('after', 'info')))
+                        assert not timers.intersection(obsolete)
+                        assert independent in timers
+                        app.after_cancel(independent)
+                        assert not callback_errors, callback_errors
                         assert not dialog.winfo_exists()
                         assert unchanged == (app.current_profile(), app.depth_presets)
                         assert actions == [app.tr(action)], actions
@@ -430,6 +445,7 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                     report.append(dict(locale=locale, scale=scale, geometry=geometry,
                         window=[app.winfo_width(), app.winfo_height()], content_height=app.main_area.winfo_height(),
                         viewport_height=app.main_canvas.winfo_height()))
+                assert not callback_errors, callback_errors
             finally:
                 for callback in app.tk.call('after', 'info'):
                     app.after_cancel(callback)

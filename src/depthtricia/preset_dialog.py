@@ -5,7 +5,7 @@ from dataclasses import asdict
 from depthtricia import app_dialogs as messagebox
 from pathlib import Path
 import customtkinter as ctk
-from .app_dialogs import configure_dialog_styles
+from .app_dialogs import cancel_dialog_timers, configure_dialog_styles
 
 from .config import InferencePreset, BUILTIN_PRESETS
 from .model_catalog import DEPTH_MODELS, MODEL_STANDARD_RESOLUTIONS
@@ -84,6 +84,10 @@ class PresetDialog(ctk.CTkToplevel):
         ui.place_dialog(self, 'preset')
         self.attributes("-alpha", 1)
         self.name_entry.focus_set()
+
+    def destroy(self):
+        cancel_dialog_timers(self)
+        super().destroy()
 
     def label(self, row, key):
         ctk.CTkLabel(self, text=self.app.tr(key)).grid(row=row, column=0, padx=ui.INSET, pady=ui.GAP_CONTROL, sticky="w")
