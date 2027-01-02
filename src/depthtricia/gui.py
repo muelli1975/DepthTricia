@@ -917,6 +917,13 @@ class DepthTriciaApp(ctk.CTk):
     def reset_defaults(self) -> None:
         if self.is_running:
             return
+        language = self.translator.locale
+        if not messagebox.askyesno(
+                'Reset settings' if language == 'en' else 'Einstellungen zurücksetzen',
+                'Reset the program settings, including output options?' if language == 'en' else
+                'Programmeinstellungen einschließlich der Ausgabeoptionen zurücksetzen?',
+                language=language, action=('Zurücksetzen', 'Reset'), parent=self):
+            return
         self.deviation.set(15)
         self.window_position.set(100)
         self.window_backshift.set(0)
