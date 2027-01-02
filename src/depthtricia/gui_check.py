@@ -92,12 +92,19 @@ def check_actions(app, directory, locale):
             # Check the painted parts. CTk option values may differ from
             # the actual surface after a theme or enabled-state change.
             canvas = widget._canvas
-            def fills(tag):
-                return {canvas.itemcget(i, "fill").lower() for i in canvas.find_withtag(tag)}
-            fill = ("#444444" if running else "#9c7c38") if widget.get() else "#202020"
-            assert fills("inner_parts") == {fill}, (widget, running, fills("inner_parts"))
+            # The common renderer hides CTk's original drawing and uses a single glyph.
+            image = canvas.itemcget('indicator', 'image')
+            assert image and canvas.itemcget('indicator', 'state') != 'hidden'
+            size = int(canvas.tk.call('image', 'width', image))
+            fill = (68, 68, 68) if running else (156, 124, 56)
+            if not widget.get():
+                fill = (32, 32, 32)
+            assert canvas.tk.call(image, 'get', size//3, size//3) == fill
             if widget.get():
-                assert fills("checkmark") == {"#f2f2f2"}
+                tick = (184, 184, 184) if running else (242, 242, 242)
+                assert any(canvas.tk.call(image, 'get', x, y) == tick
+                           for y in range(size//3, 3*size//4)
+                           for x in range(size//4, 3*size//4))
             assert widget.cget("checkbox_width") == widget.cget("checkbox_height") == 24
             assert widget.cget("corner_radius") == 2
         for slider in (app.deviation_slider, app.window_position_slider):

@@ -40,6 +40,7 @@ class StandardTests(unittest.TestCase):
         sys.path.insert(0, str(ADAPTER.parent))
         try:
             mod = import_module(ADAPTER.name + ".photo_dialog")
+            import_module(ADAPTER.name + ".titlebar").install_tk_titlebars(root)
         finally:
             sys.path.pop(0)
         mod.ui.install(root, ctk_theme=ctk.ThemeManager.theme)
