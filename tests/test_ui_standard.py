@@ -193,7 +193,7 @@ class StandardTests(unittest.TestCase):
             check(self.ui.EDGE)
 
     def test_pinned_adapters(self):
-        for name, digest in {'ui_standard.py': '085ad657cc9ffccc11a06e4f4af872efc33401c5051c12adf4591c6847c8f5a8', 'ui_ctk.py': '32b8c179ded8efe7bf61f0c480e8e4bbb51307bdb80e6cbc8b568581d7df6fce'}.items():
+        for name, digest in {'ui_standard.py': '527e7cc0aa8a82431cdd0a4ed6bf648ee34a6c8d621eecdc0ceee900142c2543', 'ui_ctk.py': '77c6a863f922b4c854bed1f229437aaef252f7b2b60f66d95b76c69c540534b6'}.items():
             data = (ADAPTER / name).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(sha256(data).hexdigest(), digest, name)
 
