@@ -94,7 +94,7 @@ class PresetDialog(ctk.CTkToplevel):
 
     def row(self, row, key, variable):
         self.label(row, key)
-        entry = ctk.CTkEntry(self, textvariable=variable, fg_color=INPUT_BG,
+        entry = ui_widgets.CTkEntry(self, textvariable=variable, fg_color=INPUT_BG,
                              border_color=BORDER, corner_radius=RADIUS_CONTROL)
         entry.grid(row=row, column=1, padx=ui.INSET, pady=ui.GAP_CONTROL, sticky="ew")
         return entry
