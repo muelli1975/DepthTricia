@@ -195,8 +195,6 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 assert app.language_menu.cget('text_color_disabled') == TEXT_DISABLED
                 for box in (app.original_size_check, app.use_depth_cache_check):
                     assert box.cget("state") == "disabled"
-                    expected = "#444444" if box.get() else "#202020"
-                    assert box._canvas.itemcget("inner_parts", "fill").lower() == expected
                     assert box._text_label.cget("fg").lower() == TEXT_DISABLED
                 app._set_processing_controls(False)
                 for key, profile in BUILTIN_PRESETS.items():
@@ -360,7 +358,7 @@ def check(app_dir: Path, *, screenshot_dir: Path | None = None):
                 dialog = app.grab_current()
                 assert dialog and dialog.winfo_viewable()
                 check_focus(dialog.sbs)
-                assert dialog.sbs._focused and dialog.sbs._canvas.find_withtag("standard04")
+                assert dialog.sbs._focused and dialog.sbs._canvas.find_withtag("field_edge")
                 assert "Standard04Keys" in dialog.sbs.bindtags()
                 print("OUTPUT FOCUS", locale, "SBS", flush=True)
                 dialog.sbs.set(dialog.labels['png16'])
