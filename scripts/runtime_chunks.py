@@ -13,9 +13,13 @@ def digest(path):
     return value.hexdigest()
 
 
-def split_runtime(application: Path, tag='v1.0', group_bytes=1024**3, *, include_depthpro=False):
+def split_runtime(application: Path, tag='v1.0', group_bytes=1024**3, *, include_depthpro=False, allowed_libraries=None):
     directory = application / '_internal/torch/lib'
     paths = sorted(path for path in directory.iterdir() if path.is_file())
+    if allowed_libraries is not None:
+        unexpected = {path.name for path in paths} - set(allowed_libraries)
+        if unexpected or any(path.is_symlink() for path in paths):
+            raise ValueError(f'Unreviewed runtime files: {sorted(unexpected)}')
     if not paths:
         raise RuntimeError('PyTorch runtime files are missing')
     groups, current, size = [], [], 0
@@ -49,6 +53,13 @@ def split_runtime(application: Path, tag='v1.0', group_bytes=1024**3, *, include
                 members.append(name)
                 files.append(dict(path=name, size=path.stat().st_size, sha256=digest(path)))
                 package.write(path, name)
+        with zipfile.ZipFile(target) as package:
+            if package.namelist() != ['LICENSES.txt', *members] or package.read('LICENSES.txt') != notices.encode():
+                raise ValueError(f'Runtime archive inventory mismatch: {filename}')
+            for item in files[-len(group):]:
+                with package.open(item['path']) as stream:
+                    if hashlib.file_digest(stream, 'sha256').hexdigest() != item['sha256']:
+                        raise ValueError(f'Changed runtime file in {filename}: {item["path"]}')
         if target.stat().st_size >= 2**31:
             raise RuntimeError(f'{target.name} exceeds 2 GiB; reduce group size or split the offending native file.')
         archives.append(dict(filename=target.name, size=target.stat().st_size, sha256=digest(target),

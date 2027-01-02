@@ -26,20 +26,13 @@ if source=='portable':
         json.loads(data)
         target.mkdir(parents=True, exist_ok=True)
         (target / name).write_bytes(data)
-    # Include only tracked files from the tested revision in the source snapshot.
-    import subprocess
-    snapshot = base / "source"
-    snapshot.mkdir()
-    tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode("utf-8")
-    for item in tracked.strip(chr(0)).split(chr(0)):
-        path = Path(item)
-        if path.parts[0] not in {"src", "tests", "docs", "scripts", "assets", "tools", "licenses"} and (
-                len(path.parts) > 1 or path.name.startswith(".")):
-            continue
-        if path.is_file():
-            destination = snapshot / path
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, destination)
+    from package_guard import copy_sources
+    copy_sources(base / 'source')
+    from package_guard import POLICY
+    import hashlib
+    # The existing 1.0 runtime ZIPs are pinned. A new manifest needs an explicit review.
+    if hashlib.sha256((base / 'runtime_manifest.json').read_bytes()).hexdigest() != POLICY['runtime_manifest_sha256']:
+        raise ValueError('Unexpected runtime manifest')
     install(base)
     with zipfile.ZipFile(zipname,'w',zipfile.ZIP_DEFLATED,compresslevel=2) as z:
         for file in base.rglob('*'):

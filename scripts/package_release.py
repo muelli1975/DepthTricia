@@ -33,14 +33,8 @@ def prepare(include_da3=True):
         raise RuntimeError('ExifTool is missing. Run scripts/prepare_tools.py.')
     shutil.copytree(ROOT / 'tools', application / 'tools', dirs_exist_ok=True)
     source = application / 'source'
-    source.mkdir(exist_ok=True)
-    tracked = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z']).decode().split('\0')
-    for name in filter(None, tracked):
-        original = ROOT / name
-        if original.is_file():
-            target = source / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(original, target)
+    from package_guard import copy_sources
+    copy_sources(source)
     lock = subprocess.check_output([sys.executable, '-m', 'pip', 'list', '--format=freeze'], text=True)
     (source / 'requirements-lock.txt').write_text(lock, encoding='utf-8')
     from collect_licenses import collect
@@ -58,7 +52,8 @@ def prepare(include_da3=True):
                 source_commit=subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip())
     (application / 'BUILD_INFO.json').write_text(json.dumps(info, indent=2), encoding='utf-8')
     from runtime_chunks import split_runtime
-    split_runtime(application, include_depthpro=True)
+    from package_guard import POLICY
+    split_runtime(application, include_depthpro=True, allowed_libraries=POLICY['torch_2_8_0_cu128'])
     from portable_layout import install
     install(application)
     return application
@@ -80,6 +75,8 @@ def archive(application):
         print('DA3 did not fit in the main ZIP; the confirmed model downloader remains available.')
     if target.stat().st_size >= 2**31:
         raise RuntimeError('Application ZIP exceeds GitHub\'s 2 GiB asset limit.')
+    from package_guard import verify
+    verify(target)
     print(f'{target.name}: {target.stat().st_size / 1e6:.1f} MB', flush=True)
 
 
